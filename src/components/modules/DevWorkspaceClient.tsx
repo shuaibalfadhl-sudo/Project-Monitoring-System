@@ -156,7 +156,15 @@ export default function DevWorkspaceClient({ initialModules, isSuperAdmin = fals
       router.refresh();
     } catch (err: unknown) {
       console.error("Error changing module status:", err);
-      toast.error(`Could not ${actionLabel.toLowerCase()}. Your feedback draft was kept so you can retry.`);
+      const message =
+        err && typeof err === "object" && "message" in err && typeof err.message === "string"
+          ? err.message
+          : null;
+      toast.error(
+        message
+          ? `Could not ${actionLabel.toLowerCase()}: ${message}`
+          : `Could not ${actionLabel.toLowerCase()}. Your feedback draft was kept so you can retry.`
+      );
     } finally {
       setSubmittingId(null);
     }
