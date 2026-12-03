@@ -277,16 +277,16 @@ export default async function DashboardPage() {
   }
 
   return (
-    <div className="w-full bg-white dark:bg-slate-900 dark:bg-slate-900 p-8 sm:p-10 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none border border-transparent dark:border-slate-800 transition-colors duration-300">
-      <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white dark:text-white mb-6">{title}</h1>
+    <div className="pms-dashboard w-full bg-white dark:bg-slate-900 dark:bg-slate-900 p-8 sm:p-10 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none border border-transparent dark:border-slate-800 transition-colors duration-300">
+      <h1 className="pms-dashboard-title text-3xl font-extrabold text-slate-900 dark:text-white dark:text-white mb-6">{title}</h1>
       
       {hasDashboard ? (
-        <div className="space-y-8 mb-10">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="pms-dashboard-content space-y-8 mb-10">
+          <div className="pms-dashboard-stats grid grid-cols-2 lg:grid-cols-4 gap-4">
             {dashboardStats.map((stat, index) => (
               <div
                 key={stat.label}
-                className={`${boxStyles[index % boxStyles.length]} rounded-xl px-4 py-6 text-center shadow-sm border`}
+                className={`pms-dashboard-stat ${boxStyles[index % boxStyles.length]} rounded-xl px-4 py-6 text-center shadow-sm border`}
               >
                 <p className="text-[11px] font-semibold uppercase tracking-wider mb-3 opacity-70">
                   {stat.label}

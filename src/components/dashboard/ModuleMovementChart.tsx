@@ -144,7 +144,7 @@ export default function ModuleMovementChart({ movements }: ModuleMovementChartPr
 
   if (years.length === 0 || !data) {
     return (
-      <div className="bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 p-5 rounded-2xl shadow-sm">
+      <div className="pms-dashboard-chart-card bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 p-5 rounded-2xl shadow-sm">
         <h3 className="text-xs font-bold text-gray-400 dark:text-gray-400 uppercase tracking-wider mb-4">
           Module Movements
         </h3>
@@ -203,7 +203,7 @@ export default function ModuleMovementChart({ movements }: ModuleMovementChartPr
   ]);
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 p-5 rounded-2xl shadow-sm">
+    <div className="pms-dashboard-chart-card bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 p-5 rounded-2xl shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div>
           <h3 className="text-xs font-bold text-gray-400 dark:text-gray-400 uppercase tracking-wider">

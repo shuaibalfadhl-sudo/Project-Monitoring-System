@@ -138,8 +138,8 @@ export default function QaApproveClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div className="bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-900/30 p-6 rounded-2xl shadow-sm inline-block min-w-56">
+      <div className="flex flex-col items-start gap-4">
+        <div className="pms-pipeline-stat pms-pipeline-stat-emerald bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-900/30 p-6 rounded-2xl shadow-sm inline-block min-w-56">
           <h3 className="text-sm font-bold text-emerald-700 dark:text-emerald-500 uppercase tracking-wider mb-2">
             Total QA Approved
           </h3>
@@ -148,7 +148,7 @@ export default function QaApproveClient({
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row w-full md:w-auto gap-3 items-center md:justify-end">
+        <div className="flex flex-col sm:flex-row w-full gap-3 items-center sm:justify-end">
           <button
             onClick={() => {
               setIsRefreshing(true);

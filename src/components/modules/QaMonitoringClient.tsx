@@ -90,13 +90,10 @@ export default function QaMonitoringClient({
   const [isProjectDropdownOpen, setIsProjectDropdownOpen] = useState(false);
   const [projectSearch, setProjectSearch] = useState("");
   const projectDropdownRef = useRef<HTMLDivElement>(null);
-  const [ackFilter, setAckFilter] = useState("all");
-  const [isAckDropdownOpen, setIsAckDropdownOpen] = useState(false);
-  const [ackSearch, setAckSearch] = useState("");
-  const ackDropdownRef = useRef<HTMLDivElement>(null);
+  const [assignedAuditorFilter, setAssignedAuditorFilter] = useState("all");
+  const [developerFilter, setDeveloperFilter] = useState("all");
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
-  const [isRefreshing, setIsRefreshing] = useState(false);
   const [corgiNonce, setCorgiNonce] = useState(0);
 
   useEffect(() => {
@@ -106,12 +103,6 @@ export default function QaMonitoringClient({
         !projectDropdownRef.current.contains(event.target as Node)
       ) {
         setIsProjectDropdownOpen(false);
-      }
-      if (
-        ackDropdownRef.current &&
-        !ackDropdownRef.current.contains(event.target as Node)
-      ) {
-        setIsAckDropdownOpen(false);
       }
     }
     document.addEventListener("mousedown", handleClickOutside);
@@ -395,18 +386,37 @@ export default function QaMonitoringClient({
     }
   };
 
-  const acknowledgerOptions = Array.from(
-    new Map(
-      modules
-        .filter((m) => m.qa_acknowledged_by)
-        .map(
-          (m) =>
-            [m.qa_acknowledged_by as string, m.auditor_name || "Unknown"] as [string, string],
-        ),
-    ).entries(),
-  )
-    .map(([id, name]) => ({ id, name }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const assignedAuditorFilterOptions = [
+    { value: "unassigned", label: "Unassigned" },
+    ...Array.from(
+      new Map(
+        modules
+          .filter((m) => m.assigned_auditor)
+          .map(
+            (m) =>
+              [m.assigned_auditor as string, m.assigned_auditor_name || "Unknown"] as [string, string],
+          ),
+      ).entries(),
+    )
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+  ];
+
+  const developerFilterOptions = [
+    { value: "unassigned", label: "Unassigned" },
+    ...Array.from(
+      new Map(
+        modules
+          .filter((m) => m.assigned_developer_id)
+          .map(
+            (m) =>
+              [m.assigned_developer_id as string, m.assigned_developer_name || "Unknown"] as [string, string],
+          ),
+      ).entries(),
+    )
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+  ];
 
   const projectOptions = Array.from(
     new Map(
@@ -425,9 +435,23 @@ export default function QaMonitoringClient({
         statusFilter === "all" || m.status === statusFilter;
       const matchesProject =
         projectFilter === "all" || m.project.id === projectFilter;
-      const matchesAcknowledger =
-        ackFilter === "all" || m.qa_acknowledged_by === ackFilter;
-      return matchesSearch && matchesStatus && matchesProject && matchesAcknowledger;
+      const matchesAssignedAuditor =
+        assignedAuditorFilter === "all" ||
+        (assignedAuditorFilter === "unassigned"
+          ? !m.assigned_auditor
+          : m.assigned_auditor === assignedAuditorFilter);
+      const matchesDeveloper =
+        developerFilter === "all" ||
+        (developerFilter === "unassigned"
+          ? !m.assigned_developer_id
+          : m.assigned_developer_id === developerFilter);
+      return (
+        matchesSearch &&
+        matchesStatus &&
+        matchesProject &&
+        matchesAssignedAuditor &&
+        matchesDeveloper
+      );
     }),
     sortOrder,
   );
@@ -437,13 +461,13 @@ export default function QaMonitoringClient({
   const pageTitle = title ?? (isTrainee ? "QA Modules" : canReview ? "QA Monitoring" : "For QA Modules");
 
   return (
-    <div className="w-full bg-white dark:bg-slate-900 p-8 sm:p-10 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-colors duration-300">
+    <div className="qa-monitoring-panel w-full bg-white dark:bg-slate-900 p-8 sm:p-10 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-colors duration-300">
       <h1 className="text-3xl font-extrabold text-[var(--sys-primary-text)] mb-6">
         {pageTitle}
       </h1>
 
       <div className="mb-8 flex flex-col items-start gap-4">
-        <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-100 dark:border-amber-900/30 p-6 rounded-2xl shadow-sm inline-block min-w-64">
+        <div className="qa-monitoring-stat pms-pipeline-stat pms-pipeline-stat-amber bg-amber-50 dark:bg-amber-900/20 border border-amber-100 dark:border-amber-900/30 p-6 rounded-2xl shadow-sm inline-block min-w-64">
           <h3 className="text-sm font-bold text-amber-700 dark:text-amber-500 uppercase tracking-wider mb-2">
             {countLabel}
           </h3>
@@ -462,34 +486,8 @@ export default function QaMonitoringClient({
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row w-full gap-3 items-center sm:justify-end">
-          {/* Refresh Button */}
-          <button
-            onClick={() => {
-              setIsRefreshing(true);
-              router.refresh();
-              setTimeout(() => setIsRefreshing(false), 1000);
-            }}
-            disabled={isRefreshing}
-            title="Refresh table"
-            className="flex items-center gap-2 px-3 py-2 border border-gray-200 dark:border-slate-700 rounded-xl text-sm font-medium bg-white dark:bg-slate-800 text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors disabled:opacity-60"
-          >
-            <svg
-              className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`}
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-              />
-            </svg>
-            {isRefreshing ? "Refreshing..." : "Refresh"}
-          </button>
-          <div className="relative w-full sm:w-64">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap w-full gap-3 items-center sm:justify-end">
+          <div className="relative w-full sm:flex-1 sm:min-w-64">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <svg
                 className="h-4 w-4 text-gray-400"
@@ -590,78 +588,37 @@ export default function QaMonitoringClient({
             )}
           </div>
 
-          {/* Acknowledged By Filter (searchable) */}
-          <div ref={ackDropdownRef} className="relative w-full sm:w-64">
-            <button
-              type="button"
-              onClick={() => setIsAckDropdownOpen((o) => !o)}
-              className="w-full px-4 py-2 border border-gray-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 font-medium bg-white dark:bg-slate-800 dark:text-white transition-colors flex justify-between items-center gap-2 text-left"
-            >
-              <span className="truncate">
-                {ackFilter === "all"
-                  ? "All Auditors"
-                  : acknowledgerOptions.find((a) => a.id === ackFilter)?.name || "All Auditors"}
-              </span>
-              <svg
-                className={`w-4 h-4 shrink-0 text-gray-500 dark:text-slate-400 transition-transform ${isAckDropdownOpen ? "rotate-180" : ""}`}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
-            {isAckDropdownOpen && (
-              <div className="absolute z-50 w-full mt-1 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl shadow-lg max-h-60 flex flex-col overflow-hidden">
-                <div className="p-2 border-b border-gray-100 dark:border-slate-700 bg-white dark:bg-slate-800">
-                  <input
-                    type="text"
-                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm dark:text-white"
-                    placeholder="Search auditors..."
-                    value={ackSearch}
-                    onChange={(e) => setAckSearch(e.target.value)}
-                    autoFocus
-                  />
-                </div>
-                <div className="overflow-y-auto p-1 flex-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAckFilter("all");
-                      setIsAckDropdownOpen(false);
-                      setAckSearch("");
-                      setCurrentPage(1);
-                    }}
-                    className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium ${ackFilter === "all" ? "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300" : "text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700"}`}
-                  >
-                    All Auditors
-                  </button>
-                  {acknowledgerOptions
-                    .filter((a) => a.name.toLowerCase().includes(ackSearch.toLowerCase()))
-                    .map((a) => (
-                      <button
-                        key={a.id}
-                        type="button"
-                        onClick={() => {
-                          setAckFilter(a.id);
-                          setIsAckDropdownOpen(false);
-                          setAckSearch("");
-                          setCurrentPage(1);
-                        }}
-                        className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium truncate ${ackFilter === a.id ? "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300" : "text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700"}`}
-                      >
-                        {a.name}
-                      </button>
-                    ))}
-                  {acknowledgerOptions.filter((a) => a.name.toLowerCase().includes(ackSearch.toLowerCase())).length === 0 && (
-                    <div className="px-3 py-4 text-center text-sm text-gray-500 dark:text-slate-400 font-medium">
-                      No auditors found.
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
+          {!isTrainee && (
+            <SearchableSelect
+              value={assignedAuditorFilter}
+              onChange={(value) => {
+                setAssignedAuditorFilter(value);
+                setCurrentPage(1);
+              }}
+              options={assignedAuditorFilterOptions}
+              allValue="all"
+              allLabel="All Assigned Auditors"
+              placeholder="All Assigned Auditors"
+              searchPlaceholder="Search assigned auditor..."
+              alwaysShowSearch
+              className="w-full sm:w-56"
+            />
+          )}
+
+          <SearchableSelect
+            value={developerFilter}
+            onChange={(value) => {
+              setDeveloperFilter(value);
+              setCurrentPage(1);
+            }}
+            options={developerFilterOptions}
+            allValue="all"
+            allLabel="All Developers"
+            placeholder="All Developers"
+            searchPlaceholder="Search developers..."
+            alwaysShowSearch
+            className="w-full sm:w-56"
+          />
 
           {showStatusFilter && (
             <select
@@ -690,7 +647,7 @@ export default function QaMonitoringClient({
         </div>
       </div>
 
-      <div className="bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden transition-colors duration-300">
+      <div className="qa-monitoring-table-frame bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden transition-colors duration-300">
         {(() => {
           const totalPages = Math.ceil(filteredModules.length / itemsPerPage);
           const paginatedModules = filteredModules.slice(
@@ -706,7 +663,7 @@ export default function QaMonitoringClient({
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+              <table className="qa-monitoring-table w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-gray-50 dark:bg-slate-800/50 border-b-2 border-gray-100 dark:border-slate-800 transition-colors">
                     <th className="py-4 px-6 font-bold text-sm text-gray-500 dark:text-slate-400 uppercase tracking-wider text-center w-24">
@@ -724,6 +681,11 @@ export default function QaMonitoringClient({
                     <th className="py-4 px-6 font-bold text-sm text-gray-500 dark:text-slate-400 uppercase tracking-wider">
                       Status
                     </th>
+                    {!isTrainee && (
+                      <th className="py-4 px-6 font-bold text-sm text-gray-500 dark:text-slate-400 uppercase tracking-wider">
+                        Assigned Auditor
+                      </th>
+                    )}
                     <th className="py-4 px-6 font-bold text-sm text-gray-500 dark:text-slate-400 uppercase tracking-wider">
                       Acknowledged By
                     </th>
@@ -772,6 +734,17 @@ export default function QaMonitoringClient({
                           {statusLabel(mod.status)}
                         </span>
                       </td>
+                      {!isTrainee && (
+                        <td className="py-4 px-6">
+                          {mod.assigned_auditor_name ? (
+                            <span className="font-semibold text-gray-700 dark:text-slate-200 text-sm">
+                              {mod.assigned_auditor_name}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-gray-400 dark:text-slate-500 italic">Unassigned</span>
+                          )}
+                        </td>
+                      )}
                       <td className="py-4 px-6">
                         {mod.qa_acknowledged_by ? (
                           <span className="font-semibold text-gray-700 dark:text-slate-200 text-sm">

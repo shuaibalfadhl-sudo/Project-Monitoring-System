@@ -237,13 +237,13 @@ export default function QaRevisionClient({
   return (
     <div className="space-y-6">
       <div className="flex flex-col items-start gap-4">
-        <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-900/30 px-4 py-2.5 rounded-2xl flex items-center gap-3 shadow-sm">
-          <span className="text-xs font-bold text-blue-700 dark:text-blue-400 uppercase tracking-wider">
+        <div className="pms-pipeline-stat pms-pipeline-stat-blue bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-900/30 p-5 rounded-2xl shadow-sm min-w-48">
+          <h3 className="text-sm font-bold text-blue-700 dark:text-blue-400 uppercase tracking-wider mb-2">
             For Revision
-          </span>
-          <span className="text-2xl font-black text-blue-600 dark:text-blue-300">
+          </h3>
+          <p className="text-4xl font-black text-blue-600 dark:text-blue-300">
             {filteredModules.length}
-          </span>
+          </p>
         </div>
 
         <div className="flex flex-col sm:flex-row w-full gap-3 items-center sm:justify-end">

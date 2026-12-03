@@ -42,6 +42,7 @@ export default function TopNavbar({
   const currentQaRevisionCount = navCounts?.qaRevisionCount !== undefined ? navCounts.qaRevisionCount : qaRevisionCount
   
   const [isDarkMode, setIsDarkMode] = useState(false)
+  const [isThemeSwitching, setIsThemeSwitching] = useState(false)
   const [uuidNames, setUuidNames] = useState<Record<string, string>>({})
   const [isPending, startTransition] = useTransition()
   const [switchingTo, setSwitchingTo] = useState<string | null>(null)
@@ -124,24 +125,40 @@ export default function TopNavbar({
   })
 
   const toggleTheme = () => {
+    if (isThemeSwitching) return
+
     const html = document.documentElement
+    const nextIsDark = !isDarkMode
+    const applyTheme = () => {
+      html.classList.toggle('dark', nextIsDark)
+      localStorage.setItem('local-theme', nextIsDark ? 'dark' : 'light')
+      setIsDarkMode(nextIsDark)
+      toast.success(nextIsDark ? 'Switched to Dark Mode' : 'Switched to Light Mode')
+    }
+
+    if (html.classList.contains('theme-futuristic')) {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        applyTheme()
+        return
+      }
+
+      setIsThemeSwitching(true)
+      html.classList.remove('pms-digital-theme-transition')
+      void html.offsetWidth
+      html.classList.add('pms-digital-theme-transition')
+      window.setTimeout(applyTheme, 500)
+      window.setTimeout(() => {
+        html.classList.remove('pms-digital-theme-transition')
+        setIsThemeSwitching(false)
+      }, 1050)
+      return
+    }
+
     html.classList.remove('theme-transition')
     void html.offsetWidth
     html.classList.add('theme-transition')
     window.setTimeout(() => html.classList.remove('theme-transition'), 750)
-    window.setTimeout(() => {
-      if (isDarkMode) {
-        html.classList.remove('dark')
-        localStorage.setItem('local-theme', 'light')
-        setIsDarkMode(false)
-        toast.success("Switched to Light Mode")
-      } else {
-        html.classList.add('dark')
-        localStorage.setItem('local-theme', 'dark')
-        setIsDarkMode(true)
-        toast.success("Switched to Dark Mode")
-      }
-    }, 320)
+    window.setTimeout(applyTheme, 320)
   }
 
   const handleLogout = async () => {
@@ -257,7 +274,7 @@ export default function TopNavbar({
           {/* Notification Bell */}
           <div className="relative group/notification">
             <button
-              className="relative p-2 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors block focus:outline-none"
+              className="pms-notification-button relative p-2 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors block focus:outline-none"
               title="Tasks needing attention"
             >
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -328,7 +345,7 @@ export default function TopNavbar({
               </svg>
             </button>
 
-            <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-slate-100 dark:border-slate-700 py-1 z-50 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 transform origin-top-right">
+            <div className="pms-user-dropdown absolute right-0 mt-2 w-48 bg-white dark:bg-slate-800 rounded-xl shadow-lg py-1 z-50 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 transform origin-top-right">
               <Link 
                 href="/profile" 
                 className="block px-4 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-[var(--sys-primary-text)] font-medium"
@@ -343,11 +360,11 @@ export default function TopNavbar({
               </Link>
               <button 
                 onClick={toggleTheme}
+                disabled={isThemeSwitching}
                 className="w-full text-left block px-4 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-[var(--sys-primary-text)] font-medium"
               >
                 {isDarkMode ? 'Light Mode' : 'Dark Mode'}
               </button>
-              <div className="border-t border-slate-100 dark:border-slate-700 my-1"></div>
               <button 
                 onClick={handleLogout}
                 disabled={isLoggingOut}

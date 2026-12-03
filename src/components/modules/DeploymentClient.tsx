@@ -154,7 +154,7 @@ export default function DeploymentClient({
 
   return (
     <div className="space-y-6">
-      <div className="bg-purple-50 dark:bg-purple-900/20 border border-purple-100 dark:border-purple-900/30 p-6 rounded-2xl shadow-sm inline-block min-w-56">
+      <div className="pms-pipeline-stat pms-pipeline-stat-purple bg-purple-50 dark:bg-purple-900/20 border border-purple-100 dark:border-purple-900/30 p-6 rounded-2xl shadow-sm inline-block min-w-56">
         <h3 className="text-sm font-bold text-purple-700 dark:text-purple-500 uppercase tracking-wider mb-2">
           Total For Deployment
         </h3>

@@ -119,7 +119,7 @@ export default function ProjectOverviewRow({ projects }: ProjectOverviewRowProps
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <div className="bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 p-6 rounded-2xl shadow-sm">
+      <div className="pms-dashboard-chart-card bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 p-6 rounded-2xl shadow-sm">
         <h3 className="text-sm font-bold text-gray-400 dark:text-gray-400 uppercase tracking-wider">
           Modules by Project
         </h3>
@@ -144,12 +144,13 @@ export default function ProjectOverviewRow({ projects }: ProjectOverviewRowProps
                 >
                   {project.name}
                 </span>
-                <div className="h-6 rounded-md bg-indigo-50 dark:bg-slate-800 overflow-hidden">
+                <div className="pms-dashboard-bar-track h-6 rounded-md bg-indigo-50 dark:bg-slate-800 overflow-hidden">
                   <div
-                    className="h-full rounded-md"
+                    className="pms-dashboard-bar h-full rounded-md"
                     style={{
                       width: `${(project.count / maxCount) * 100}%`,
                       backgroundColor: BAR_COLORS[index % BAR_COLORS.length],
+                      boxShadow: `0 0 14px ${BAR_COLORS[index % BAR_COLORS.length]}`,
                     }}
                   />
                 </div>
@@ -168,7 +169,7 @@ export default function ProjectOverviewRow({ projects }: ProjectOverviewRowProps
         )}
       </div>
 
-      <div className="bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 p-6 rounded-2xl shadow-sm flex flex-col">
+      <div className="pms-dashboard-chart-card bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 p-6 rounded-2xl shadow-sm flex flex-col">
         <h3 className="text-sm font-bold text-gray-400 dark:text-gray-400 uppercase tracking-wider">
           Total Projects by Status
         </h3>

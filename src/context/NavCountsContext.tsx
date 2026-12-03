@@ -194,7 +194,7 @@ export function NavCountsProvider({
           })
         }
 
-        fQaCount = statuses.filter((status) => status === 'for_qa' || status === 'auditing').length
+        fQaCount = statuses.filter((status) => status === 'for_qa').length
         traineeApprCount = statuses.filter((status) => status === 'trainee_approve').length
 
         if (fQaCount > 0) {
@@ -213,23 +213,12 @@ export function NavCountsProvider({
           .from('project_modules')
           .select('id, status, projects!inner(company_id)')
           .eq('assigned_auditor', profile.id)
-          .in('status', ['for_qa', 'auditing'])
+          .eq('status', 'for_qa')
         if (activeCompanyId) {
           qaQuery = qaQuery.eq('projects.company_id', activeCompanyId)
         }
         const { data: qaModules } = await qaQuery
-        let qaCount = 0
-
-        if (qaModules && qaModules.length > 0) {
-          const { data: approvedHistory } = await supabase
-            .from('project_module_status_history')
-            .select('module_id')
-            .in('module_id', qaModules.map((module) => module.id))
-            .eq('status', 'trainee_approve')
-
-          const approvedModuleIds = new Set(approvedHistory?.map((entry) => entry.module_id) || [])
-          qaCount = qaModules.filter((module) => !approvedModuleIds.has(module.id)).length
-        }
+        const qaCount = qaModules?.length ?? 0
 
         fQaCount = qaCount
         if (qaCount > 0) {
