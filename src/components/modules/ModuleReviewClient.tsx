@@ -293,15 +293,13 @@ export default function ModuleReviewClient({
     <div className="w-full space-y-6">
       {/* Search and Filters */}
       <div className="flex flex-col items-start gap-4">
-        <div className="flex items-center gap-3">
-          <div className="bg-purple-50 dark:bg-purple-900/20 border border-purple-100 dark:border-purple-900/30 px-4 py-2.5 rounded-2xl flex items-center gap-3 shadow-sm">
-            <span className="text-xs font-bold text-purple-700 dark:text-purple-400 uppercase tracking-wider">
-              Pending PM Review
-            </span>
-            <span className="text-2xl font-black text-purple-600 dark:text-purple-300">
-              {filteredModules.length}
-            </span>
-          </div>
+        <div className="pms-pipeline-stat pms-pipeline-stat-purple bg-purple-50 dark:bg-purple-900/20 border border-purple-100 dark:border-purple-900/30 p-5 rounded-2xl shadow-sm min-w-48">
+          <h3 className="text-sm font-bold text-purple-700 dark:text-purple-400 uppercase tracking-wider mb-2">
+            Pending PM Review
+          </h3>
+          <p className="text-4xl font-black text-purple-600 dark:text-purple-300">
+            {filteredModules.length}
+          </p>
         </div>
 
         <div className="flex flex-col sm:flex-row w-full gap-3 items-center sm:justify-end">

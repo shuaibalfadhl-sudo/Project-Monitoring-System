@@ -423,7 +423,7 @@ export default function AllModulesClient({
   return (
     <div className="space-y-6">
       {/* Module count — reflects the current filters */}
-      <div className="bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-900/30 p-5 rounded-2xl shadow-sm inline-block min-w-48">
+      <div className="pms-pipeline-stat pms-pipeline-stat-emerald bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-900/30 p-5 rounded-2xl shadow-sm inline-block min-w-48">
         <h3 className="text-sm font-bold text-emerald-700 dark:text-emerald-500 uppercase tracking-wider mb-2">
           Total Modules
         </h3>

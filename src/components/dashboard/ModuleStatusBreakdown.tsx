@@ -35,7 +35,7 @@ export default function ModuleStatusBreakdown({ modules }: ModuleStatusBreakdown
   const FOCUSED_MIN_BASIS = "7rem";
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 p-6 rounded-2xl shadow-sm">
+    <div className="pms-dashboard-chart-card pms-dashboard-breakdown bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 p-6 rounded-2xl shadow-sm">
       <div className="flex flex-wrap items-baseline justify-between gap-2 mb-5">
         <h3 className="text-sm font-bold text-gray-400 dark:text-gray-400 uppercase tracking-wider">
           Module Status Breakdown
@@ -120,7 +120,9 @@ export default function ModuleStatusBreakdown({ modules }: ModuleStatusBreakdown
                     flexGrow: isActive ? 0 : focused ? item.count : item.percent,
                     flexBasis: isActive ? `max(${item.percent}%, ${FOCUSED_MIN_BASIS})` : 0,
                     backgroundColor: item.chart,
-                    boxShadow: "inset -1px 0 0 rgba(255,255,255,0.18)",
+                    boxShadow: isActive
+                      ? `0 0 20px ${item.chart}cc, inset 0 0 16px rgba(255,255,255,0.3)`
+                      : `0 0 12px ${item.chart}88, inset -1px 0 0 rgba(255,255,255,0.2)`,
                   }}
                 >
                   <span

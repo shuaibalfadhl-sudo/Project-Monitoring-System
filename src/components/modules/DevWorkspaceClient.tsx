@@ -253,19 +253,19 @@ export default function DevWorkspaceClient({ initialModules, isSuperAdmin = fals
 
       <div className="mb-8 flex flex-col items-start gap-4">
         <div className="flex gap-4 flex-wrap">
-          <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-900/30 p-5 rounded-2xl shadow-sm min-w-44">
+          <div className="pms-pipeline-stat pms-pipeline-stat-blue bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-900/30 p-5 rounded-2xl shadow-sm min-w-44">
             <h3 className="text-xs font-bold text-blue-700 dark:text-blue-400 uppercase tracking-wider mb-1">In Development</h3>
             <p className="text-4xl font-black text-blue-600 dark:text-blue-400">{devCount}</p>
           </div>
-          <div className="bg-cyan-50 dark:bg-cyan-900/20 border border-cyan-100 dark:border-cyan-900/30 p-5 rounded-2xl shadow-sm min-w-44">
+          <div className="pms-pipeline-stat pms-pipeline-stat-cyan bg-cyan-50 dark:bg-cyan-900/20 border border-cyan-100 dark:border-cyan-900/30 p-5 rounded-2xl shadow-sm min-w-44">
             <h3 className="text-xs font-bold text-cyan-700 dark:text-cyan-400 uppercase tracking-wider mb-1">Developing</h3>
             <p className="text-4xl font-black text-cyan-600 dark:text-cyan-400">{developingCount}</p>
           </div>
-          <div className="bg-rose-50 dark:bg-rose-900/20 border border-rose-100 dark:border-rose-900/30 p-5 rounded-2xl shadow-sm min-w-44">
+          <div className="pms-pipeline-stat pms-pipeline-stat-rose bg-rose-50 dark:bg-rose-900/20 border border-rose-100 dark:border-rose-900/30 p-5 rounded-2xl shadow-sm min-w-44">
             <h3 className="text-xs font-bold text-rose-700 dark:text-rose-400 uppercase tracking-wider mb-1">Revision</h3>
             <p className="text-4xl font-black text-rose-600 dark:text-rose-400">{revisionCount}</p>
           </div>
-          <div className="bg-purple-50 dark:bg-purple-900/20 border border-purple-100 dark:border-purple-900/30 p-5 rounded-2xl shadow-sm min-w-44">
+          <div className="pms-pipeline-stat pms-pipeline-stat-purple bg-purple-50 dark:bg-purple-900/20 border border-purple-100 dark:border-purple-900/30 p-5 rounded-2xl shadow-sm min-w-44">
             <h3 className="text-xs font-bold text-purple-700 dark:text-purple-400 uppercase tracking-wider mb-1">Revising</h3>
             <p className="text-4xl font-black text-purple-600 dark:text-purple-400">{revCount}</p>
           </div>
