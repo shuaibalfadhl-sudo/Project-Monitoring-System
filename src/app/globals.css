@@ -123,3 +123,316 @@
 .dark #hall-of-fame-container:fullscreen {
   background-color: #020617;
 }
+
+html.theme-futuristic .pms-shell {
+  --pms-cyan: #36d9f2;
+  color: #23364d;
+  background-color: #f2f7fc;
+  background-image:
+    radial-gradient(ellipse at 75% 0%, rgba(35, 181, 207, 0.11), transparent 44%),
+    linear-gradient(135deg, #f3f8fc 0%, #eaf2f8 100%);
+}
+
+html.theme-futuristic .pms-main {
+  background-image:
+    linear-gradient(rgba(54, 112, 145, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(54, 112, 145, 0.045) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+html.theme-futuristic .pms-sidebar {
+  background: rgba(250, 253, 255, 0.94);
+  border-color: #cfdeea;
+}
+
+html.theme-futuristic .pms-topbar {
+  background: rgba(250, 253, 255, 0.92);
+  border-color: #cfdeea;
+  backdrop-filter: blur(18px);
+}
+
+html.theme-futuristic .pms-shell .border-slate-100,
+html.theme-futuristic .pms-shell .border-slate-200,
+html.theme-futuristic .pms-shell .border-slate-700,
+html.theme-futuristic .pms-shell .border-slate-800,
+html.theme-futuristic .pms-shell .border-gray-100,
+html.theme-futuristic .pms-shell .border-gray-200 {
+  border-color: rgba(78, 123, 157, 0.22);
+}
+
+html.theme-futuristic .pms-shell .bg-slate-50,
+html.theme-futuristic .pms-shell .bg-slate-100,
+html.theme-futuristic .pms-shell .bg-gray-50,
+html.theme-futuristic .pms-shell .bg-gray-100 {
+  background-color: rgba(233, 243, 250, 0.78);
+}
+
+html.theme-futuristic .pms-shell .bg-white {
+  background-color: rgba(250, 253, 255, 0.92);
+  box-shadow: 0 8px 26px rgba(35, 103, 140, 0.08);
+}
+
+html.theme-futuristic .pms-shell .bg-indigo-50,
+html.theme-futuristic .pms-shell .bg-emerald-50,
+html.theme-futuristic .pms-shell .bg-amber-50,
+html.theme-futuristic .pms-shell .bg-violet-50 {
+  box-shadow:
+    inset 0 0 20px rgba(255, 255, 255, 0.38),
+    0 0 18px rgba(54, 144, 180, 0.08);
+}
+
+html.theme-futuristic .pms-shell table {
+  border-collapse: separate;
+  border-spacing: 0 0.4rem;
+}
+
+html.theme-futuristic .pms-shell tbody tr {
+  background: rgba(246, 251, 255, 0.96);
+  box-shadow: inset 0 0 0 1px rgba(85, 142, 171, 0.24);
+}
+
+html.theme-futuristic .pms-shell tbody tr:hover {
+  background: rgba(229, 248, 252, 0.96);
+  box-shadow:
+    inset 0 0 0 1px rgba(7, 157, 182, 0.52),
+    0 4px 16px rgba(7, 157, 182, 0.1);
+}
+
+html.theme-futuristic .pms-shell input:not([type="checkbox"]):not([type="radio"]),
+html.theme-futuristic .pms-shell select,
+html.theme-futuristic .pms-shell textarea {
+  border-color: rgba(67, 132, 160, 0.34);
+}
+
+html.theme-futuristic .pms-shell button:not(.pms-nav-item) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid rgba(7, 157, 182, 0.32);
+  box-shadow: inset 0 0 12px rgba(7, 157, 182, 0.04);
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    filter 180ms ease;
+}
+
+html.theme-futuristic .pms-shell button:not(.pms-nav-item)::after {
+  content: "";
+  position: absolute;
+  inset: -60% auto -60% -70%;
+  width: 42%;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 12%,
+    rgba(255, 255, 255, 0.08) 36%,
+    rgba(255, 255, 255, 0.64) 50%,
+    rgba(255, 255, 255, 0.08) 64%,
+    transparent 88%
+  );
+  opacity: 0;
+  transform: skewX(-18deg);
+}
+
+html.theme-futuristic .pms-shell button:not(.pms-nav-item):not(:disabled):hover {
+  border-color: rgba(7, 157, 182, 0.72);
+  box-shadow:
+    inset 0 0 14px rgba(7, 157, 182, 0.08),
+    0 0 14px rgba(7, 157, 182, 0.16);
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+html.theme-futuristic .pms-shell button:not(.pms-nav-item):not(:disabled):hover::after {
+  opacity: 1;
+  animation: pms-button-shine 720ms ease-out;
+}
+
+html.theme-futuristic .pms-shell button:not(.pms-nav-item):not(:disabled):active {
+  filter: brightness(0.98);
+  transform: translateY(0);
+}
+
+html.theme-futuristic .pms-shell button:not(.pms-nav-item):disabled {
+  cursor: not-allowed;
+}
+
+html.theme-futuristic .pms-nav-item {
+  border: 1px solid transparent;
+}
+
+html.theme-futuristic .pms-nav-item-active {
+  color: #07566d;
+  background: linear-gradient(100deg, rgba(54, 217, 242, 0.2), rgba(54, 217, 242, 0.06));
+  border-color: rgba(7, 157, 182, 0.32);
+  box-shadow: inset 2px 0 #079db6;
+  transform: none;
+}
+
+html.theme-futuristic .pms-nav-item:not(.pms-nav-item-active):hover {
+  color: #07566d;
+  background: rgba(54, 217, 242, 0.08);
+  border-color: rgba(7, 157, 182, 0.16);
+}
+
+html.dark.theme-futuristic body {
+  background: #050a16;
+}
+
+html.dark.theme-futuristic .pms-shell {
+  color: #d5e4f7;
+  background-color: #050a16;
+  background-image:
+    radial-gradient(ellipse at 68% 0%, rgba(19, 84, 121, 0.18), transparent 42%),
+    linear-gradient(135deg, #050a16 0%, #071022 55%, #060b18 100%);
+}
+
+html.dark.theme-futuristic .pms-main {
+  background-color: transparent;
+  background-image:
+    linear-gradient(rgba(67, 117, 153, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(67, 117, 153, 0.055) 1px, transparent 1px),
+    radial-gradient(ellipse at 72% 0%, rgba(19, 84, 121, 0.16), transparent 55%);
+  background-size: 40px 40px, 40px 40px, auto;
+}
+
+html.dark.theme-futuristic .pms-shell .bg-white,
+html.dark.theme-futuristic .pms-shell .dark\:bg-slate-900,
+html.dark.theme-futuristic .pms-shell .dark\:bg-slate-800 {
+  background-color: rgba(8, 18, 37, 0.94);
+}
+
+html.dark.theme-futuristic .pms-shell .bg-slate-50,
+html.dark.theme-futuristic .pms-shell .bg-slate-100,
+html.dark.theme-futuristic .pms-shell .bg-gray-50,
+html.dark.theme-futuristic .pms-shell .bg-gray-100,
+html.dark.theme-futuristic .pms-shell .dark\:bg-slate-800\/50,
+html.dark.theme-futuristic .pms-shell .dark\:bg-slate-900\/50 {
+  background-color: rgba(12, 27, 51, 0.82);
+}
+
+html.dark.theme-futuristic .pms-shell tbody tr {
+  background: linear-gradient(100deg, rgba(9, 24, 44, 0.97), rgba(8, 16, 32, 0.97));
+  box-shadow: inset 0 0 0 1px rgba(109, 154, 185, 0.38);
+}
+
+html.dark.theme-futuristic .pms-shell tbody tr:hover {
+  background: linear-gradient(100deg, rgba(8, 54, 72, 0.94), rgba(8, 24, 42, 0.98));
+  box-shadow:
+    inset 0 0 0 1px rgba(54, 217, 242, 0.78),
+    0 0 16px rgba(54, 217, 242, 0.13);
+}
+
+html.dark.theme-futuristic .pms-shell .border-slate-100,
+html.dark.theme-futuristic .pms-shell .border-slate-200,
+html.dark.theme-futuristic .pms-shell .border-slate-700,
+html.dark.theme-futuristic .pms-shell .border-slate-800,
+html.dark.theme-futuristic .pms-shell .border-gray-100,
+html.dark.theme-futuristic .pms-shell .border-gray-200 {
+  border-color: rgba(90, 137, 177, 0.24);
+}
+
+html.dark.theme-futuristic .pms-shell .text-slate-900,
+html.dark.theme-futuristic .pms-shell .text-slate-800,
+html.dark.theme-futuristic .pms-shell .text-slate-700,
+html.dark.theme-futuristic .pms-shell .text-gray-900,
+html.dark.theme-futuristic .pms-shell .text-gray-800,
+html.dark.theme-futuristic .pms-shell .text-gray-700 {
+  color: #dcecff;
+}
+
+html.dark.theme-futuristic .pms-shell .text-slate-600,
+html.dark.theme-futuristic .pms-shell .text-slate-500,
+html.dark.theme-futuristic .pms-shell .text-gray-600,
+html.dark.theme-futuristic .pms-shell .text-gray-500 {
+  color: #91a8c5;
+}
+
+html.dark.theme-futuristic .pms-shell input:not([type="checkbox"]):not([type="radio"]),
+html.dark.theme-futuristic .pms-shell select,
+html.dark.theme-futuristic .pms-shell textarea {
+  color-scheme: dark;
+  background-color: rgba(5, 14, 31, 0.94);
+  border-color: rgba(76, 144, 180, 0.4);
+}
+
+html.dark.theme-futuristic .pms-shell input::placeholder,
+html.dark.theme-futuristic .pms-shell textarea::placeholder {
+  color: #7187a4;
+}
+
+html.dark.theme-futuristic .pms-shell :is(button, a, input, select, textarea):focus-visible {
+  outline-color: var(--pms-cyan);
+}
+
+html.dark.theme-futuristic .pms-shell button:not(.pms-nav-item) {
+  border-color: rgba(54, 217, 242, 0.38);
+  box-shadow: inset 0 0 14px rgba(54, 217, 242, 0.06);
+}
+
+html.dark.theme-futuristic .pms-shell button:not(.pms-nav-item):not(:disabled):hover {
+  border-color: rgba(54, 217, 242, 0.92);
+  box-shadow:
+    inset 0 0 16px rgba(54, 217, 242, 0.13),
+    0 0 18px rgba(54, 217, 242, 0.24);
+  filter: brightness(1.1);
+}
+
+html.dark.theme-futuristic .pms-nav-item {
+  border: 1px solid transparent;
+}
+
+html.dark.theme-futuristic .pms-nav-item:not(.pms-nav-item-active):hover {
+  color: #d9faff;
+  background: rgba(34, 211, 238, 0.08);
+  border-color: rgba(54, 217, 242, 0.14);
+}
+
+html.dark.theme-futuristic .pms-nav-item-active {
+  color: #e7fcff;
+  background: linear-gradient(100deg, rgba(13, 144, 173, 0.3), rgba(11, 45, 70, 0.54));
+  border-color: rgba(54, 217, 242, 0.46);
+  box-shadow: inset 2px 0 #36d9f2, 0 0 22px rgba(54, 217, 242, 0.12);
+  transform: none;
+}
+
+html.dark.theme-futuristic .pms-shell .pms-sidebar {
+  background: rgba(4, 9, 22, 0.96);
+  border-color: rgba(95, 137, 179, 0.2);
+  box-shadow: 8px 0 32px rgba(0, 0, 0, 0.18);
+}
+
+html.dark.theme-futuristic .pms-shell .pms-topbar {
+  background: rgba(4, 10, 23, 0.92);
+  border-color: rgba(95, 137, 179, 0.24);
+  box-shadow: 0 1px 24px rgba(0, 0, 0, 0.2);
+  backdrop-filter: blur(18px);
+}
+
+@media (max-width: 640px) {
+  html.dark.theme-futuristic .pms-main {
+    background-size: 28px 28px, 28px 28px, auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.theme-futuristic .pms-shell button:not(.pms-nav-item) {
+    transition: none;
+  }
+
+  html.theme-futuristic .pms-shell button:not(.pms-nav-item):hover::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+@keyframes pms-button-shine {
+  from {
+    left: -70%;
+  }
+
+  to {
+    left: 140%;
+  }
+}

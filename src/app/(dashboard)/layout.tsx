@@ -352,7 +352,7 @@ export default async function DashboardLayout({
       initialNotificationCount={notificationCount}
       initialNotifications={notifications}
     >
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-row transition-colors duration-300">
+      <div className="pms-shell min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-row transition-colors duration-300">
         <DashboardRealtime />
 
         {/* Collapsible Sidebar */}
@@ -377,7 +377,7 @@ export default async function DashboardLayout({
             qaRevisionCount={qaRevisionCount}
           />
 
-          <main className="flex-1 p-4 md:p-6 overflow-y-auto">
+          <main className="pms-main flex-1 p-4 md:p-6 overflow-y-auto">
             {children}
           </main>
         </div>

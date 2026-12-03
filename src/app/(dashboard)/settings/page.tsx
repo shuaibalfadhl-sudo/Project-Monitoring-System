@@ -18,7 +18,8 @@ export default function SettingsPage() {
     system_name: 'Project Monitoring System',
     system_logo_url: '',
     primary_color: '#2d3748',
-    theme: 'light'
+    theme: 'light',
+    design_theme: 'default'
   })
 
   useEffect(() => {
@@ -56,7 +57,8 @@ export default function SettingsPage() {
           system_name: settings.system_name || '',
           system_logo_url: settings.system_logo_url || '',
           primary_color: settings.primary_color || '#2d3748',
-          theme: settings.theme || 'light'
+          theme: settings.theme || 'light',
+          design_theme: settings.design_theme || 'default'
         })
       }
       setIsFetching(false)
@@ -80,6 +82,7 @@ export default function SettingsPage() {
       
       // Apply the new theme behind the curtain animation
       const html = document.documentElement
+      html.classList.toggle('theme-futuristic', formData.design_theme === 'futuristic')
       const isThemeChanging = html.classList.contains('dark') !== (formData.theme === 'dark')
       const applyTheme = () => {
         if (formData.theme === 'dark') {
@@ -223,6 +226,21 @@ export default function SettingsPage() {
                 <option value="dark">Dark Mode</option>
                 <option value="system">System Default</option>
               </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">Design Style</label>
+              <select
+                className="w-full px-4 py-3 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium dark:text-white transition-colors"
+                value={formData.design_theme}
+                onChange={(e) => setFormData({...formData, design_theme: e.target.value})}
+              >
+                <option value="default">Default Style</option>
+                <option value="futuristic">Futuristic Style</option>
+              </select>
+              <p className="mt-2 text-xs text-gray-500 dark:text-slate-400">
+                Applies the selected design across the system for all users.
+              </p>
             </div>
           </div>
 

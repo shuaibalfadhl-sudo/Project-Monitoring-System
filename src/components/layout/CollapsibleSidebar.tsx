@@ -23,7 +23,7 @@ export default function CollapsibleSidebar({ role, systemName, systemLogoUrl }: 
 
   return (
     <aside
-      className={`relative flex-shrink-0 bg-white dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sticky top-0 h-screen z-20 transition-all duration-300 ease-in-out overflow-hidden ${collapsed ? "w-0 border-r-0" : "w-64"}`}
+      className={`pms-sidebar relative flex-shrink-0 bg-white dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sticky top-0 h-screen z-20 transition-all duration-300 ease-in-out overflow-hidden ${collapsed ? "w-0 border-r-0" : "w-64"}`}
     >
       {/* Inner content — keeps its size so transition is smooth */}
       <div className="w-64 flex flex-col h-full p-6">

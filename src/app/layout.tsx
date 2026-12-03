@@ -41,7 +41,13 @@ export default async function RootLayout({
   const primaryColor = settings?.primary_color || 'var(--sys-primary)'
 
   return (
-    <html lang="en" className={settings?.theme === 'dark' ? 'dark' : ''}>
+    <html
+      lang="en"
+      className={[
+        settings?.theme === 'dark' ? 'dark' : '',
+        settings?.design_theme === 'futuristic' ? 'theme-futuristic' : '',
+      ].filter(Boolean).join(' ')}
+    >
       <head>
         <style dangerouslySetInnerHTML={{
           __html: `
