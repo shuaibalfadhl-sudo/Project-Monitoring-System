@@ -11,41 +11,41 @@ stable
 security definer
 set search_path = public
 as $$
-	select exists (
-		select 1
-		from public.projects p
-		where p.id = p_project_id
-			and (
-				p.created_by = auth.uid()
-				or exists (
-					select 1
-					from public.project_members pm
-					where pm.project_id = p.id
-						and pm.user_id = auth.uid()
-						and pm.is_owner = true
-				)
-				or exists (
-					select 1
-					from public.profiles pr
-					where pr.id = auth.uid()
-						and pr.role = 'super_admin'
-				)
-				or (
-					exists (
-						select 1
-						from public.profiles pr
-						where pr.id = auth.uid()
-							and pr.role = 'project_manager'
-					)
-					and exists (
-						select 1
-						from public.project_members pm
-						where pm.project_id = p.id
-							and pm.user_id = auth.uid()
-					)
-				)
-			)
-	);
+  select exists (
+    select 1
+    from public.projects p
+    where p.id = p_project_id
+      and (
+        p.created_by = auth.uid()
+        or exists (
+          select 1
+          from public.project_members pm
+          where pm.project_id = p.id
+            and pm.user_id = auth.uid()
+            and pm.is_owner = true
+        )
+        or exists (
+          select 1
+          from public.profiles pr
+          where pr.id = auth.uid()
+            and pr.role = 'super_admin'
+        )
+        or (
+          exists (
+            select 1
+            from public.profiles pr
+            where pr.id = auth.uid()
+              and pr.role = 'project_manager'
+          )
+          and exists (
+            select 1
+            from public.project_members pm
+            where pm.project_id = p.id
+              and pm.user_id = auth.uid()
+          )
+        )
+      )
+  );
 $$;
 
 revoke execute on function public.can_manage_project_logo(uuid) from public, anon;
