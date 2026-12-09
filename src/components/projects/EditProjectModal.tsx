@@ -7,6 +7,8 @@ import { createClient } from '@/lib/supabase/client'
 import { toast } from 'sonner'
 import { Project, ProjectStatus } from '@/types/project'
 import SearchableSelect from '@/components/SearchableSelect'
+import ProjectLogoField from '@/components/projects/ProjectLogoField'
+import { removeProjectLogo, uploadProjectLogo, validateProjectLogoFile } from '@/lib/projectLogos'
 
 export default function EditProjectModal({ project }: { project: Project }) {
   const [isOpen, setIsOpen] = useState(false)
@@ -15,6 +17,7 @@ export default function EditProjectModal({ project }: { project: Project }) {
   const supabase = createClient()
   
   const [isLoading, setIsLoading] = useState(false)
+  const [logoFile, setLogoFile] = useState<File | null>(null)
   const [formData, setFormData] = useState({
     name: project.name,
     description: project.description || '',
@@ -41,17 +44,40 @@ export default function EditProjectModal({ project }: { project: Project }) {
     e.preventDefault()
     setIsLoading(true)
 
+    if (logoFile) {
+      const logoError = validateProjectLogoFile(logoFile)
+      if (logoError) {
+        toast.error(logoError)
+        setIsLoading(false)
+        return
+      }
+    }
+
+    let logoPath = project.logo_path
+    if (logoFile) {
+      try {
+        logoPath = await uploadProjectLogo(supabase, project.id, logoFile)
+      } catch (logoError) {
+        toast.error(logoError instanceof Error ? logoError.message : 'Could not upload project logo.')
+        setIsLoading(false)
+        return
+      }
+    }
+
     const { error } = await supabase
       .from('projects')
-      .update(formData)
+      .update({ ...formData, logo_path: logoPath })
       .eq('id', project.id)
 
     if (error) {
+      if (logoFile && logoPath !== project.logo_path) await removeProjectLogo(supabase, logoPath)
       toast.error(error.message)
       setIsLoading(false)
     } else {
+      if (logoFile && project.logo_path) await removeProjectLogo(supabase, project.logo_path)
       toast.success('Project updated successfully!')
       setIsOpen(false)
+      setLogoFile(null)
       router.refresh()
       setIsLoading(false)
     }
@@ -93,6 +119,8 @@ export default function EditProjectModal({ project }: { project: Project }) {
                     onChange={(e) => setFormData({...formData, name: e.target.value})}
                   />
                 </div>
+
+                <ProjectLogoField projectName={formData.name} file={logoFile} onFileChange={setLogoFile} currentLogoPath={project.logo_path} disabled={isLoading} />
                 
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">Company <span className="text-red-500">*</span></label>

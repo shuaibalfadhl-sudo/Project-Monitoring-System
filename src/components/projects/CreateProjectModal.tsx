@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { toast } from 'sonner'
 import SearchableSelect from '@/components/SearchableSelect'
+import ProjectLogoField from '@/components/projects/ProjectLogoField'
+import { removeProjectLogo, uploadProjectLogo, validateProjectLogoFile } from '@/lib/projectLogos'
 
 export default function CreateProjectModal() {
   const [isOpen, setIsOpen] = useState(false)
@@ -14,6 +16,7 @@ export default function CreateProjectModal() {
   const supabase = createClient()
   
   const [isLoading, setIsLoading] = useState(false)
+  const [logoFile, setLogoFile] = useState<File | null>(null)
   const [companies, setCompanies] = useState<any[]>([])
   
   const [formData, setFormData] = useState({
@@ -74,6 +77,15 @@ export default function CreateProjectModal() {
       return
     }
 
+    if (logoFile) {
+      const logoError = validateProjectLogoFile(logoFile)
+      if (logoError) {
+        toast.error(logoError)
+        setIsLoading(false)
+        return
+      }
+    }
+
     const payload = {
       name: formData.name.trim(),
       description: formData.description?.trim() || null,
@@ -84,9 +96,11 @@ export default function CreateProjectModal() {
       created_by: user.id
     }
 
-    const { error } = await supabase
+    const { data: createdProject, error } = await supabase
       .from('projects')
       .insert(payload)
+      .select('id')
+      .single()
 
     if (error) {
       if (error.message.includes('row-level security')) {
@@ -96,8 +110,27 @@ export default function CreateProjectModal() {
       }
       setIsLoading(false)
     } else {
-      toast.success('Project created successfully!')
+      let logoUploadFailed = false
+      if (logoFile) {
+        try {
+          const logoPath = await uploadProjectLogo(supabase, createdProject.id, logoFile)
+          const { error: logoError } = await supabase
+            .from('projects')
+            .update({ logo_path: logoPath })
+            .eq('id', createdProject.id)
+          if (logoError) {
+            await removeProjectLogo(supabase, logoPath)
+            throw logoError
+          }
+        } catch (logoError) {
+          logoUploadFailed = true
+          toast.error(`Project created, but its logo could not be saved: ${logoError instanceof Error ? logoError.message : 'Unknown upload error'}`)
+        }
+      }
+
+      if (!logoUploadFailed) toast.success('Project created successfully!')
       setIsOpen(false)
+      setLogoFile(null)
       setFormData({
         name: '',
         description: '',
@@ -157,6 +190,8 @@ export default function CreateProjectModal() {
                     placeholder="Search and select a company..."
                   />
                 </div>
+
+                <ProjectLogoField projectName={formData.name} file={logoFile} onFileChange={setLogoFile} disabled={isLoading} />
 
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">Description</label>

@@ -14,8 +14,10 @@ import StatusHistorySection from "@/components/modules/StatusHistorySection";
 import ModuleClassChips from "@/components/modules/ModuleClassChips";
 import OnHoldReasonModal from "@/components/modules/OnHoldReasonModal";
 import OnHoldReasonNote from "@/components/modules/OnHoldReasonNote";
+import ProjectLogo from "@/components/projects/ProjectLogo";
 import QaResultCard from "@/components/modules/QaResultCard";
 import PrototypeSection from "@/components/modules/PrototypeSection";
+import ImportModulesButton from "@/components/modules/ImportModulesButton";
 import ExcelJS from "exceljs";
 import SearchableSelect from "@/components/ui/SearchableSelect";
 import {
@@ -39,6 +41,7 @@ interface ModuleListProps {
   modules: ProjectModule[];
   projectId: string;
   projectName?: string;
+  projectLogoPath?: string | null;
   isManager: boolean;
   isAuditor: boolean;
   isDeveloper?: boolean;
@@ -50,6 +53,7 @@ export default function ModuleList({
   modules,
   projectId,
   projectName,
+  projectLogoPath,
   isManager,
   isAuditor,
   isDeveloper,
@@ -418,6 +422,7 @@ export default function ModuleList({
           badge: (m) => priorityColors[m.priority] ?? null,
         },
         { header: "Developer", width: 22, value: (m) => m.assigned_developer_name || "Unassigned" },
+        { header: "Developer ID", width: 38, value: (m) => m.assigned_developer_id || "" },
         {
           header: "Status",
           width: 18,
@@ -428,6 +433,7 @@ export default function ModuleList({
         { header: "Deadline", width: 16, value: (m) => fmtDate(m.deadline) },
         { header: "Revision Count", width: 16, value: (m) => String(m.revision_count ?? 0) },
         { header: "Website Link", width: 30, value: (m) => m.website_link || "" },
+        { header: "Module Document Link", width: 36, value: (m) => m.module_document_url || "" },
         { header: "Description", width: 50, value: (m) => m.description || "" },
       ];
       fileName = `${safeName}-modules.xlsx`;
@@ -526,7 +532,10 @@ export default function ModuleList({
   return (
     <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none border border-transparent dark:border-slate-800 overflow-hidden">
       <div className="p-6 sm:p-8 border-b border-gray-100 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-900 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <h2 className="text-xl font-bold text-[var(--sys-primary-text)]">Modules</h2>
+        <div className="flex items-center gap-3">
+          <ProjectLogo projectName={projectName || 'Project'} logoPath={projectLogoPath} size="sm" />
+          <h2 className="text-xl font-bold text-[var(--sys-primary-text)]">Modules</h2>
+        </div>
 
         <div className="flex flex-col sm:flex-row w-full sm:w-auto gap-3 items-center">
           {/* View toggle */}
@@ -640,6 +649,8 @@ export default function ModuleList({
             <option value="medium">Medium</option>
             <option value="low">Low</option>
           </select>
+
+          {canManageModules && <ImportModulesButton projectId={projectId} />}
 
           <button
             onClick={handleExportExcel}

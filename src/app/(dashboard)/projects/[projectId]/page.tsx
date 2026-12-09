@@ -11,6 +11,7 @@ import TransferOwnershipButton from '@/components/projects/TransferOwnershipButt
 import StatusFilter from '@/components/dashboard/StatusFilter'
 import ProjectPieChart from '@/components/dashboard/ProjectPieChart'
 import { MODULE_STATUSES, statusChartColor } from '@/lib/moduleStatuses'
+import ProjectLogo from '@/components/projects/ProjectLogo'
 
 export default async function ProjectDetailsPage({ params, searchParams }: { params: Promise<{ projectId: string }>, searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   const resolvedParams = await params
@@ -117,15 +118,18 @@ export default async function ProjectDetailsPage({ params, searchParams }: { par
       {/* HEADER CARD */}
       <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none border border-transparent dark:border-slate-800 p-8">
         <div className="flex justify-between items-start mb-6">
-          <div>
-            <h1 className="text-3xl font-extrabold text-[var(--sys-primary-text)] mb-3">{project.name}</h1>
-            <div className="flex items-center gap-3">
-              <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 capitalize border border-blue-100 dark:border-blue-800/50">
-                {project.status === 'qa_approved' ? 'QA Approved' : project.status === 'for_qa' ? 'For QA' : project.status.replace('_', ' ')}
-              </span>
-              <span className="text-xs font-semibold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-800 px-3 py-1 rounded-full border border-gray-100 dark:border-slate-700">
-                {project.start_date || 'N/A'} — {project.target_date || 'N/A'}
-              </span>
+          <div className="flex min-w-0 items-start gap-4">
+            <ProjectLogo projectName={project.name} logoPath={project.logo_path} size="lg" />
+            <div className="min-w-0">
+              <h1 className="mb-3 text-3xl font-extrabold text-[var(--sys-primary-text)]">{project.name}</h1>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 capitalize border border-blue-100 dark:border-blue-800/50">
+                  {project.status === 'qa_approved' ? 'QA Approved' : project.status === 'for_qa' ? 'For QA' : project.status.replace('_', ' ')}
+                </span>
+                <span className="text-xs font-semibold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-800 px-3 py-1 rounded-full border border-gray-100 dark:border-slate-700">
+                  {project.start_date || 'N/A'} — {project.target_date || 'N/A'}
+                </span>
+              </div>
             </div>
           </div>
           <div className="flex items-center gap-4">
@@ -234,6 +238,7 @@ export default async function ProjectDetailsPage({ params, searchParams }: { par
         modules={mappedModules}
         projectId={project.id}
         projectName={project.name}
+        projectLogoPath={project.logo_path}
         isManager={isManager}
         isAuditor={isAuditor}
         isDeveloper={isDeveloper}

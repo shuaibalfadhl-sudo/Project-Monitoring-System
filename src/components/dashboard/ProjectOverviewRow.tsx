@@ -1,7 +1,10 @@
+import ProjectLogo from '@/components/projects/ProjectLogo'
+
 interface ProjectOverviewRowProps {
   projects: {
     id: string;
     name: string;
+    logo_path?: string | null;
     status?: string | null;
     project_modules?: { id: string }[] | null;
   }[];
@@ -87,6 +90,7 @@ export default function ProjectOverviewRow({ projects }: ProjectOverviewRowProps
     .map((project) => ({
       id: project.id,
       name: project.name,
+      logo_path: project.logo_path,
       count: project.project_modules?.length ?? 0,
     }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
@@ -138,11 +142,11 @@ export default function ProjectOverviewRow({ projects }: ProjectOverviewRowProps
                 key={project.id}
                 className="grid grid-cols-[minmax(0,7.5rem)_1fr_4.75rem] items-center gap-3"
               >
-                <span
-                  className="text-xs font-bold text-slate-700 dark:text-slate-300 truncate"
-                  title={project.name}
-                >
-                  {project.name}
+                <span className="flex min-w-0 items-center gap-2" title={project.name}>
+                  <ProjectLogo projectName={project.name} logoPath={project.logo_path} size="sm" />
+                  <span className="truncate text-xs font-bold text-slate-700 dark:text-slate-300">
+                    {project.name}
+                  </span>
                 </span>
                 <div className="pms-dashboard-bar-track h-6 rounded-md bg-indigo-50 dark:bg-slate-800 overflow-hidden">
                   <div
