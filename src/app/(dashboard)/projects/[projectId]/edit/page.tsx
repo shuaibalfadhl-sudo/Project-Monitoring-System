@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { toast } from 'sonner'
 import SearchableSelect from '@/components/SearchableSelect'
+import ProjectLogoField from '@/components/projects/ProjectLogoField'
+import { removeProjectLogo, uploadProjectLogo, validateProjectLogoFile } from '@/lib/projectLogos'
 
 export default function EditProjectPage({ params }: { params: Promise<{ projectId: string }> }) {
   const resolvedParams = use(params)
@@ -13,6 +15,8 @@ export default function EditProjectPage({ params }: { params: Promise<{ projectI
   
   const [isLoading, setIsLoading] = useState(false)
   const [isFetching, setIsFetching] = useState(true)
+  const [logoFile, setLogoFile] = useState<File | null>(null)
+  const [currentLogoPath, setCurrentLogoPath] = useState<string | null>(null)
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -33,6 +37,7 @@ export default function EditProjectPage({ params }: { params: Promise<{ projectI
         .single()
         
       if (data) {
+        setCurrentLogoPath(data.logo_path || null)
         setFormData({
           name: data.name,
           description: data.description || '',
@@ -58,15 +63,37 @@ export default function EditProjectPage({ params }: { params: Promise<{ projectI
     e.preventDefault()
     setIsLoading(true)
 
+    if (logoFile) {
+      const logoError = validateProjectLogoFile(logoFile)
+      if (logoError) {
+        toast.error(logoError)
+        setIsLoading(false)
+        return
+      }
+    }
+
+    let logoPath = currentLogoPath
+    if (logoFile) {
+      try {
+        logoPath = await uploadProjectLogo(supabase, resolvedParams.projectId, logoFile)
+      } catch (logoError) {
+        toast.error(logoError instanceof Error ? logoError.message : 'Could not upload project logo.')
+        setIsLoading(false)
+        return
+      }
+    }
+
     const { error } = await supabase
       .from('projects')
-      .update(formData)
+      .update({ ...formData, logo_path: logoPath })
       .eq('id', resolvedParams.projectId)
 
     if (error) {
+      if (logoFile && logoPath !== currentLogoPath) await removeProjectLogo(supabase, logoPath)
       toast.error(error.message)
       setIsLoading(false)
     } else {
+      if (logoFile && currentLogoPath) await removeProjectLogo(supabase, currentLogoPath)
       toast.success('Project updated successfully!')
       router.push(`/projects/${resolvedParams.projectId}`)
       router.refresh()
@@ -93,6 +120,7 @@ export default function EditProjectPage({ params }: { params: Promise<{ projectI
             placeholder="Search and select a company..."
           />
         </div>
+        <ProjectLogoField projectName={formData.name} file={logoFile} onFileChange={setLogoFile} currentLogoPath={currentLogoPath} disabled={isLoading} />
         <div>
           <label className="block text-sm font-semibold text-gray-700 mb-2">Description</label>
           <textarea rows={3} className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--sys-primary)] font-medium" value={formData.description} onChange={(e) => setFormData({...formData, description: e.target.value})} />

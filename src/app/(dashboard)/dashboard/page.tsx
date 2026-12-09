@@ -50,6 +50,7 @@ export default async function DashboardPage() {
         projects!inner (
           id,
           name,
+          logo_path,
           status,
           target_date,
           company_id,
@@ -77,6 +78,7 @@ export default async function DashboardPage() {
       .select(`
         id,
         name,
+        logo_path,
         status,
         target_date,
         company_id,
@@ -105,6 +107,7 @@ export default async function DashboardPage() {
         projects!inner (
           id,
           name,
+          logo_path,
           status,
           target_date,
           company_id,
@@ -146,6 +149,7 @@ export default async function DashboardPage() {
         projects!inner (
           id,
           name,
+          logo_path,
           status,
           target_date,
           company_id,
@@ -187,6 +191,7 @@ export default async function DashboardPage() {
       .select(`
         id,
         name,
+        logo_path,
         status,
         target_date,
         company_id,

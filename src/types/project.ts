@@ -4,6 +4,7 @@ export interface Project {
   id: string
   name: string
   description: string | null
+  logo_path: string | null
   status: ProjectStatus
   start_date: string | null
   target_date: string | null

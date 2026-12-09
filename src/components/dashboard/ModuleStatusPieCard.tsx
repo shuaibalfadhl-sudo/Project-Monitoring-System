@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { MODULE_STATUSES, statusMeta } from "@/lib/moduleStatuses";
+import ProjectLogo from '@/components/projects/ProjectLogo'
 
 interface ProjectCardData {
   id: string;
   name: string;
+  logo_path?: string | null;
   status?: string | null;
   target_date?: string | null;
   project_members?: { user_id: string }[] | null;
@@ -242,18 +244,21 @@ export default function ModuleStatusPieCard({ projects }: ModuleStatusPieCardPro
                 className="pms-dashboard-project-card bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h4
-                      className="text-base font-extrabold text-slate-900 dark:text-white truncate"
-                      title={project.name}
-                    >
-                      {project.name}
-                    </h4>
-                    <span
-                      className={`mt-2 inline-flex rounded-md px-2.5 py-1 text-[11px] font-bold ${status.badge}`}
-                    >
-                      {status.label}
-                    </span>
+                  <div className="flex min-w-0 items-start gap-3">
+                    <ProjectLogo projectName={project.name} logoPath={project.logo_path} size="md" />
+                    <div className="min-w-0">
+                      <h4
+                        className="truncate text-base font-extrabold text-slate-900 dark:text-white"
+                        title={project.name}
+                      >
+                        {project.name}
+                      </h4>
+                      <span
+                        className={`mt-2 inline-flex rounded-md px-2.5 py-1 text-[11px] font-bold ${status.badge}`}
+                      >
+                        {status.label}
+                      </span>
+                    </div>
                   </div>
                   <div className="flex flex-col items-end shrink-0">
                     <span className="text-[9px] font-bold text-gray-400 dark:text-slate-500 uppercase tracking-widest">

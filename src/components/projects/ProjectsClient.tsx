@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import CreateProjectModal from '@/components/projects/CreateProjectModal'
+import ProjectLogo from '@/components/projects/ProjectLogo'
 import ProjectPieChart from '@/components/dashboard/ProjectPieChart'
 import StatusFilter from '@/components/dashboard/StatusFilter'
 import { statusChartColor } from '@/lib/moduleStatuses'
@@ -103,15 +104,18 @@ export default function ProjectsClient({ initialProjects, isManager, isAuditor, 
                 return (
                   <div key={project.id} className="flex flex-col p-6 bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-[0_2px_10px_rgb(0,0,0,0.02)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.06)] hover:-translate-y-1 transition-all duration-300 relative overflow-hidden group animate-scale-in" style={{ animationDelay: `${0.1 + idx * 0.1}s` }}>
                     <div className="flex justify-between items-start mb-6">
-                      <div className="flex flex-col items-start gap-2 max-w-[60%]">
-                        <h4 className="text-lg font-black text-[var(--sys-primary-text)] line-clamp-1 group-hover:opacity-80 transition-opacity">
-                          {project.name}
-                        </h4>
+                      <div className="flex min-w-0 max-w-[60%] items-start gap-3">
+                        <ProjectLogo projectName={project.name} logoPath={project.logo_path} size="md" />
+                        <div className="flex min-w-0 flex-col items-start gap-2">
+                          <h4 className="text-lg font-black text-[var(--sys-primary-text)] line-clamp-1 group-hover:opacity-80 transition-opacity">
+                            {project.name}
+                          </h4>
                         <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold capitalize ${
                           project.status === 'completed' ? 'bg-green-100 text-green-700' : 'bg-indigo-50 dark:bg-indigo-900/30 text-[var(--sys-primary-text)]'
                         }`}>
                           {project.status === 'qa_approved' ? 'QA Approved' : project.status === 'for_qa' ? 'For QA' : project.status.replace('_', ' ')}
                         </span>
+                        </div>
                       </div>
                       
                       <div className="flex flex-col items-end shrink-0">
