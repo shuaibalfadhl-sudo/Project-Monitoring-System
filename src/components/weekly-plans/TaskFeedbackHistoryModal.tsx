@@ -31,7 +31,7 @@ export default function TaskFeedbackHistoryModal({
         role="dialog"
         aria-modal="true"
         aria-label={`Feedback history for ${plan.title}`}
-        className="relative w-full max-w-xl max-h-[85vh] bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-gray-100 dark:border-slate-800 flex flex-col overflow-hidden animate-scale-in"
+        className="relative w-full max-w-3xl max-h-[85vh] bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-gray-100 dark:border-slate-800 flex flex-col overflow-hidden animate-scale-in"
       >
         <div className="flex items-start justify-between gap-3 px-6 py-5 border-b border-gray-100 dark:border-slate-800">
           <div className="min-w-0">
@@ -40,7 +40,7 @@ export default function TaskFeedbackHistoryModal({
             </p>
             <h2 className="text-lg font-extrabold text-slate-900 dark:text-white truncate mt-0.5">{plan.title}</h2>
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
-              Every message and file sent for this task, oldest first.
+              Every message and file sent for this task, newest first.
             </p>
           </div>
           <button

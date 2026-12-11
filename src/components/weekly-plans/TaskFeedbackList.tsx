@@ -52,7 +52,7 @@ export default function TaskFeedbackList({
         .from("task_feedback")
         .select("*")
         .eq("task_id", taskId)
-        .order("created_at", { ascending: true });
+        .order("created_at", { ascending: false });
       if (cancelled) return;
       if (error) {
         console.error(error);
@@ -94,7 +94,7 @@ export default function TaskFeedbackList({
     people.find((person) => person.id === id)?.full_name || "Unknown user";
 
   if (!loading && rows.length === 0 && hideWhenEmpty) return null;
-  const shown = limit ? rows.slice(-limit) : rows;
+  const shown = limit ? rows.slice(0, limit) : rows;
 
   return (
     <div>

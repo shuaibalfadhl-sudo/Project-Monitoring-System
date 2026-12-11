@@ -102,7 +102,7 @@ export default function ModuleFeedbackList({
         .from("module_feedback")
         .select("*")
         .eq("module_id", moduleId)
-        .order("created_at", { ascending: true });
+        .order("created_at", { ascending: false });
       if (cancelled) return;
       if (error) {
         console.error(error);
@@ -165,7 +165,7 @@ export default function ModuleFeedbackList({
   }, [rows, supabase]);
 
   if (!loading && rows.length === 0 && hideWhenEmpty) return null;
-  const shown = limit ? rows.slice(-limit) : rows;
+  const shown = limit ? rows.slice(0, limit) : rows;
 
   const renderFeedbackList = (feedbackRows: ModuleFeedback[]) => (
     <ul className="space-y-2">
@@ -319,7 +319,7 @@ export default function ModuleFeedbackList({
             role="dialog"
             aria-modal="true"
             aria-label="All module feedback"
-            className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden border border-gray-100 dark:border-slate-800 animate-in zoom-in-95 duration-200"
+            className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden border border-gray-100 dark:border-slate-800 animate-in zoom-in-95 duration-200"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-slate-800 shrink-0">

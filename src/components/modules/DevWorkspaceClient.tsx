@@ -120,6 +120,17 @@ export default function DevWorkspaceClient({ initialModules, isSuperAdmin = fals
       toast.error("Please enter the website link before submitting for PM Review.");
       return;
     }
+    if (newStatus === "pm_review") {
+      try {
+        const url = new URL(websiteLink);
+        if (url.protocol !== "http:" && url.protocol !== "https:") {
+          throw new Error("Invalid protocol");
+        }
+      } catch {
+        toast.error("Please enter a valid website URL starting with http:// or https://.");
+        return;
+      }
+    }
     setSubmittingId(mod.id);
     try {
       const payload: Record<string, string> = { status: newStatus };
