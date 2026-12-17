@@ -15,6 +15,7 @@ interface SearchableSelectFieldProps {
   searchPlaceholder?: string;
   allowClear?: boolean;
   clearLabel?: string;
+  ariaLabel?: string;
   className?: string;
   triggerClassName?: string;
 }
@@ -27,6 +28,7 @@ export default function SearchableSelectField({
   searchPlaceholder = "Search...",
   allowClear = false,
   clearLabel = "Clear selection",
+  ariaLabel,
   className,
   triggerClassName,
 }: SearchableSelectFieldProps) {
@@ -54,6 +56,7 @@ export default function SearchableSelectField({
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
+        aria-label={ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={open}
         className={

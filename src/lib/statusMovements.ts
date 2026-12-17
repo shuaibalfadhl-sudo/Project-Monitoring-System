@@ -8,6 +8,10 @@ export interface StatusMovement {
   count: number;
 }
 
+export interface ProjectStatusMovement extends StatusMovement {
+  projectId: string;
+}
+
 const MANILA_FMT = new Intl.DateTimeFormat("en-US", {
   timeZone: "Asia/Manila",
   year: "numeric",

@@ -7,7 +7,7 @@ import ModuleStatusBreakdown from '@/components/dashboard/ModuleStatusBreakdown'
 import ModuleMovementChart from '@/components/dashboard/ModuleMovementChart'
 import ProjectOverviewRow from '@/components/dashboard/ProjectOverviewRow'
 import ModuleStatusPieCard from '@/components/dashboard/ModuleStatusPieCard'
-import { aggregateStatusMovements, type StatusMovement } from '@/lib/statusMovements'
+import { aggregateStatusMovements, type ProjectStatusMovement } from '@/lib/statusMovements'
 
 export default async function DashboardPage() {
   const profile = await getUserProfile()
@@ -252,7 +252,7 @@ export default async function DashboardPage() {
   ]
 
   // Movement history for the monthly chart, scoped to the modules in view.
-  let movements: StatusMovement[] = []
+  let movements: ProjectStatusMovement[] = []
   const moduleIds = new Set<string>(
     displayProjects.flatMap((p: { project_modules?: { id: string }[] }) =>
       (p.project_modules ?? []).map((m) => m.id)
@@ -274,10 +274,30 @@ export default async function DashboardPage() {
       if (data.length < PAGE_SIZE) break
     }
 
-    movements = aggregateStatusMovements(
-      historyRows
-        .filter((row) => moduleIds.has(row.module_id))
-        .map((row) => ({ status: row.status, created_at: row.created_at }))
+    const projectByModuleId = new Map<string, { id: string; name: string }>()
+    for (const project of displayProjects) {
+      for (const projectModule of project.project_modules ?? []) {
+        projectByModuleId.set(projectModule.id, { id: project.id, name: project.name })
+      }
+    }
+
+    const historyByProjectId = new Map<
+      string,
+      { status: string | null; created_at: string }[]
+    >()
+    for (const row of historyRows) {
+      const project = projectByModuleId.get(row.module_id)
+      if (!project) continue
+      const projectHistory = historyByProjectId.get(project.id) ?? []
+      projectHistory.push({ status: row.status, created_at: row.created_at })
+      historyByProjectId.set(project.id, projectHistory)
+    }
+
+    movements = displayProjects.flatMap((project) =>
+      aggregateStatusMovements(historyByProjectId.get(project.id) ?? []).map((movement) => ({
+        ...movement,
+        projectId: project.id,
+      }))
     )
   }
 
@@ -306,7 +326,10 @@ export default async function DashboardPage() {
           <ModuleStatusBreakdown
             modules={displayProjects.flatMap((p) => p.project_modules ?? [])}
           />
-          <ModuleMovementChart movements={movements} />
+          <ModuleMovementChart
+            movements={movements}
+            projects={displayProjects.map(({ id, name }) => ({ id, name }))}
+          />
           <ModuleStatusPieCard projects={displayProjects} />
         </div>
       ) : (
