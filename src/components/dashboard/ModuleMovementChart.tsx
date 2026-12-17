@@ -2,10 +2,12 @@
 
 import { useMemo, useRef, useState } from "react";
 import { statusLabel, statusMeta } from "@/lib/moduleStatuses";
-import type { StatusMovement } from "@/lib/statusMovements";
+import type { ProjectStatusMovement } from "@/lib/statusMovements";
+import SearchableSelectField from "@/components/weekly-plans/SearchableSelectField";
 
 interface ModuleMovementChartProps {
-  movements: StatusMovement[];
+  movements: ProjectStatusMovement[];
+  projects: { id: string; name: string }[];
 }
 
 type Mode = "year" | "month" | "week";
@@ -37,8 +39,12 @@ function smoothPath(points: { x: number; y: number }[]) {
   return d;
 }
 
-export default function ModuleMovementChart({ movements }: ModuleMovementChartProps) {
+export default function ModuleMovementChart({
+  movements,
+  projects,
+}: ModuleMovementChartProps) {
   const [mode, setMode] = useState<Mode>("year");
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
   const [selectedWeek, setSelectedWeek] = useState<number | null>(null);
@@ -46,27 +52,43 @@ export default function ModuleMovementChart({ movements }: ModuleMovementChartPr
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
 
+  const visibleMovements = useMemo(
+    () =>
+      selectedProjectId === null
+        ? movements
+        : movements.filter((movement) => movement.projectId === selectedProjectId),
+    [movements, selectedProjectId],
+  );
+  const projectOptions = useMemo(
+    () => [
+      { value: "", label: "All Projects" },
+      ...[...projects]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((project) => ({ value: project.id, label: project.name })),
+    ],
+    [projects],
+  );
   const years = useMemo(
-    () => Array.from(new Set(movements.map((m) => m.year))).sort((a, b) => b - a),
-    [movements],
+    () => Array.from(new Set(visibleMovements.map((m) => m.year))).sort((a, b) => b - a),
+    [visibleMovements],
   );
   const year = selectedYear ?? years[0] ?? null;
 
   const monthsWithData = useMemo(() => {
     const set = new Set<number>();
-    for (const m of movements) if (m.year === year) set.add(m.month);
+    for (const m of visibleMovements) if (m.year === year) set.add(m.month);
     return Array.from(set).sort((a, b) => a - b);
-  }, [movements, year]);
+  }, [visibleMovements, year]);
 
   const month = selectedMonth ?? monthsWithData[0] ?? 1;
 
   const weeksWithData = useMemo(() => {
     const set = new Set<number>();
-    for (const m of movements) {
+    for (const m of visibleMovements) {
       if (m.year === year && m.month === month) set.add(Math.ceil(m.day / 7));
     }
     return Array.from(set).sort((a, b) => a - b);
-  }, [movements, year, month]);
+  }, [visibleMovements, year, month]);
 
   const week = selectedWeek ?? weeksWithData[0] ?? 1;
 
@@ -79,7 +101,7 @@ export default function ModuleMovementChart({ movements }: ModuleMovementChartPr
     if (mode === "year") {
       if (year === null) return null;
       buckets = build(MONTH_LABELS);
-      for (const movement of movements) {
+      for (const movement of visibleMovements) {
         if (movement.year !== year) continue;
         const bucket = buckets[movement.month - 1];
         if (!bucket) continue;
@@ -91,7 +113,7 @@ export default function ModuleMovementChart({ movements }: ModuleMovementChartPr
       const daysInMonth = new Date(year, month, 0).getDate();
       const weekCount = Math.ceil(daysInMonth / 7);
       buckets = build(Array.from({ length: weekCount }, (_, i) => `W${i + 1}`));
-      for (const movement of movements) {
+      for (const movement of visibleMovements) {
         if (movement.year !== year || movement.month !== month) continue;
         const weekIndex = Math.min(Math.ceil(movement.day / 7), weekCount) - 1;
         const bucket = buckets[weekIndex];
@@ -107,7 +129,7 @@ export default function ModuleMovementChart({ movements }: ModuleMovementChartPr
       buckets = build(
         Array.from({ length: endDay - startDay + 1 }, (_, i) => String(startDay + i)),
       );
-      for (const movement of movements) {
+      for (const movement of visibleMovements) {
         if (movement.year !== year || movement.month !== month) continue;
         if (movement.day < startDay || movement.day > endDay) continue;
         const bucket = buckets[movement.day - startDay];
@@ -140,14 +162,39 @@ export default function ModuleMovementChart({ movements }: ModuleMovementChartPr
       axisMax: Math.max(1, Math.ceil(maxValue * 1.15)),
       scopeTotal,
     };
-  }, [movements, mode, year, month, week]);
+  }, [visibleMovements, mode, year, month, week]);
+
+  const selectClass =
+    "text-xs font-semibold bg-gray-50 dark:bg-slate-800 text-[var(--sys-primary-text)] border border-gray-200 dark:border-slate-700 rounded-lg px-2.5 py-1 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20";
+  const projectSelect = (
+    <SearchableSelectField
+      value={selectedProjectId ?? ""}
+      onChange={(value) => {
+        setSelectedProjectId(value || null);
+        setSelectedYear(null);
+        setSelectedMonth(null);
+        setSelectedWeek(null);
+        setSelectedStatus(null);
+        setHoverIndex(null);
+      }}
+      options={projectOptions}
+      placeholder="All Projects"
+      searchPlaceholder="Search projects..."
+      ariaLabel="Project"
+      className="relative w-44"
+      triggerClassName={`${selectClass} flex w-full items-center justify-between gap-2 text-left`}
+    />
+  );
 
   if (years.length === 0 || !data) {
     return (
-      <div className="pms-dashboard-chart-card bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 p-5 rounded-2xl shadow-sm">
-        <h3 className="text-xs font-bold text-gray-400 dark:text-gray-400 uppercase tracking-wider mb-4">
-          Module Movements
-        </h3>
+      <div className="pms-dashboard-chart-card pms-dashboard-movement-chart relative z-20 bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 p-5 rounded-2xl shadow-sm">
+        <div className="pms-dashboard-movement-chart-header flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h3 className="text-xs font-bold text-gray-400 dark:text-gray-400 uppercase tracking-wider">
+            Module Movements
+          </h3>
+          {projectSelect}
+        </div>
         <p className="text-xs font-medium text-gray-500 dark:text-slate-400 italic py-5 text-center bg-gray-50 dark:bg-slate-800/60 rounded-xl border border-dashed border-gray-200 dark:border-slate-700">
           No module status changes recorded yet.
         </p>
@@ -179,9 +226,6 @@ export default function ModuleMovementChart({ movements }: ModuleMovementChartPr
     : [];
   const hoveredTotal = hoveredRows.reduce((sum, row) => sum + row.value, 0);
 
-  const selectClass =
-    "text-xs font-semibold bg-gray-50 dark:bg-slate-800 text-[var(--sys-primary-text)] border border-gray-200 dark:border-slate-700 rounded-lg px-2.5 py-1 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20";
-
   const scopeLabel =
     mode === "year"
       ? `in ${year}`
@@ -193,6 +237,7 @@ export default function ModuleMovementChart({ movements }: ModuleMovementChartPr
   const weekCount = Math.ceil(daysInMonth / 7);
 
   const chartKey = JSON.stringify([
+    selectedProjectId,
     mode,
     year,
     month,
@@ -203,8 +248,8 @@ export default function ModuleMovementChart({ movements }: ModuleMovementChartPr
   ]);
 
   return (
-    <div className="pms-dashboard-chart-card bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 p-5 rounded-2xl shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+    <div className="pms-dashboard-chart-card pms-dashboard-movement-chart relative z-20 bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 p-5 rounded-2xl shadow-sm">
+      <div className="pms-dashboard-movement-chart-header flex flex-wrap items-center justify-between gap-2 mb-4">
         <div>
           <h3 className="text-xs font-bold text-gray-400 dark:text-gray-400 uppercase tracking-wider">
             Module Movements
@@ -214,6 +259,7 @@ export default function ModuleMovementChart({ movements }: ModuleMovementChartPr
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {projectSelect}
           <select
             aria-label="View"
             value={mode}

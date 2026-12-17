@@ -641,6 +641,14 @@ html.theme-futuristic .pms-dashboard-chart-card {
     0 8px 26px color-mix(in srgb, var(--sys-primary) 8%, transparent);
 }
 
+html.theme-futuristic .pms-dashboard-chart-card.pms-dashboard-movement-chart {
+  overflow: visible;
+}
+
+html.theme-futuristic .pms-dashboard-movement-chart > .pms-dashboard-movement-chart-header {
+  z-index: 2;
+}
+
 html.theme-futuristic .pms-dashboard-chart-card::before {
   content: "";
   position: absolute;
