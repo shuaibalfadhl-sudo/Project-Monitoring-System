@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { toast } from "sonner";
-import AvatarViewer from "@/components/users/AvatarViewer";
 import { isImageWeeklyPlanFile, WEEKLY_PLAN_ACCEPT, weeklyPlanFileError } from "@/lib/weeklyPlans";
+import WeeklyPlanAttachmentViewer, { type WeeklyPlanPreviewFile } from "./WeeklyPlanAttachmentViewer";
 
 interface PendingFile {
   file: File;
@@ -39,6 +39,7 @@ function clipboardFiles(data: DataTransfer | null): File[] {
 interface FeedbackFilePickerProps {
   busy?: boolean;
   embedded?: boolean;
+  layout?: "compact" | "dropzone";
   onChange: (files: File[]) => void;
   pasteTargetRef?: RefObject<HTMLTextAreaElement | null>;
 }
@@ -46,12 +47,17 @@ interface FeedbackFilePickerProps {
 export default function FeedbackFilePicker({
   busy = false,
   embedded = false,
+  layout = "compact",
   onChange,
   pasteTargetRef,
 }: FeedbackFilePickerProps) {
   const [pending, setPending] = useState<PendingFile[]>([]);
-  const [viewer, setViewer] = useState<{ src: string; name: string } | null>(null);
+  const [viewer, setViewer] = useState<{
+    files: WeeklyPlanPreviewFile[];
+    initialIndex: number;
+  } | null>(null);
   const pendingRef = useRef<PendingFile[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     pendingRef.current = pending;
@@ -111,107 +117,133 @@ export default function FeedbackFilePicker({
     const target = pending[index];
     if (!target) return;
     URL.revokeObjectURL(target.url);
-    if (viewer?.src === target.url) setViewer(null);
+    if (viewer?.files.some((file) => file.src === target.url)) setViewer(null);
     const next = pending.filter((_, i) => i !== index);
     setPending(next);
     onChange(next.map((item) => item.file));
   };
 
-  const open = (item: PendingFile) => {
-    if (isImageWeeklyPlanFile(item.file.name)) {
-      setViewer({ src: item.url, name: item.file.name });
-      return;
-    }
-    window.open(item.url, "_blank", "noopener");
+  const open = (index: number) => {
+    setViewer({
+      files: pending.map((item) => ({ src: item.url, name: item.file.name })),
+      initialIndex: index,
+    });
   };
+
+  const pendingTiles = pending.map((item, index) => {
+    const image = isImageWeeklyPlanFile(item.file.name);
+    return (
+      <div key={`${item.file.name}-${item.file.size}-${index}`} className="relative shrink-0">
+        <button
+          type="button"
+          onClick={() => open(index)}
+          disabled={busy}
+          title={`View ${item.file.name}`}
+          className={
+            image
+              ? "block h-14 w-14 overflow-hidden rounded-xl border border-gray-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 transition-shadow hover:ring-2 hover:ring-[var(--sys-primary)]/50 focus:outline-none focus:ring-2 focus:ring-[var(--sys-primary)]/50 disabled:opacity-50"
+              : "flex h-14 w-32 items-center gap-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-2.5 text-left transition-shadow hover:ring-2 hover:ring-[var(--sys-primary)]/50 focus:outline-none focus:ring-2 focus:ring-[var(--sys-primary)]/50 disabled:opacity-50"
+          }
+        >
+          {image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={item.url} alt={item.file.name} className="h-full w-full object-cover" />
+          ) : (
+            <>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white dark:bg-slate-900">
+                <svg className="h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"
+                  />
+                </svg>
+              </span>
+              <span className="min-w-0 text-[10px] font-bold leading-tight text-slate-700 dark:text-slate-100 line-clamp-2 break-words">
+                {item.file.name}
+              </span>
+            </>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => handleRemove(index)}
+          disabled={busy}
+          aria-label={`Remove ${item.file.name}`}
+          title="Remove"
+          className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-slate-600/90 text-white shadow transition-colors hover:bg-red-500 disabled:opacity-50"
+        >
+          <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    );
+  });
 
   return (
     <div className={embedded ? "px-3 pb-3" : undefined}>
-      <div className={`flex flex-wrap items-start gap-2.5 ${embedded ? "pt-3" : "mt-3"}`}>
-        <label
-          title="Attach files"
-          className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border text-slate-400 cursor-pointer transition-colors hover:border-[var(--sys-primary)] hover:text-[var(--sys-primary-text)] ${
-            embedded
-              ? "border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-              : "border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900"
-          } ${
-            busy ? "opacity-50 pointer-events-none" : ""
-          }`}
-        >
-          <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={1.8}
-              d="M12 8v8m-4-4h8M7 3h10a4 4 0 014 4v10a4 4 0 01-4 4H7a4 4 0 01-4-4V7a4 4 0 014-4z"
-            />
-          </svg>
-          <span className="sr-only">Attach files (optional)</span>
-          <input
-            type="file"
-            multiple
-            accept={WEEKLY_PLAN_ACCEPT}
-            disabled={busy}
-            onChange={(e) => {
-              handleFiles(e.target.files);
-              e.target.value = "";
-            }}
-            className="hidden"
-          />
-        </label>
-        {pending.map((item, index) => {
-          const image = isImageWeeklyPlanFile(item.file.name);
-          return (
-            <div key={`${item.file.name}-${item.file.size}-${index}`} className="relative shrink-0">
+      {layout === "dropzone" ? (
+        <>
+          <div className="rounded-xl border border-dashed border-gray-300 p-4 dark:border-slate-700">
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                onClick={() => open(item)}
+                onClick={() => fileInputRef.current?.click()}
                 disabled={busy}
-                title={image ? `View ${item.file.name}` : `Open ${item.file.name}`}
-                className={
-                  image
-                    ? "block h-14 w-14 overflow-hidden rounded-xl border border-gray-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 transition-shadow hover:ring-2 hover:ring-[var(--sys-primary)]/50 focus:outline-none focus:ring-2 focus:ring-[var(--sys-primary)]/50 disabled:opacity-50"
-                    : "flex h-14 w-32 items-center gap-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-2.5 text-left transition-shadow hover:ring-2 hover:ring-[var(--sys-primary)]/50 focus:outline-none focus:ring-2 focus:ring-[var(--sys-primary)]/50 disabled:opacity-50"
-                }
+                className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-50 dark:bg-white dark:text-slate-900"
               >
-                {image ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={item.url} alt={item.file.name} className="h-full w-full object-cover" />
-                ) : (
-                  <>
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white dark:bg-slate-900">
-                      <svg className="h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"
-                        />
-                      </svg>
-                    </span>
-                    <span className="min-w-0 text-[10px] font-bold leading-tight text-slate-700 dark:text-slate-100 line-clamp-2 break-words">
-                      {item.file.name}
-                    </span>
-                  </>
-                )}
+                Add files
               </button>
-              <button
-                type="button"
-                onClick={() => handleRemove(index)}
-                disabled={busy}
-                aria-label={`Remove ${item.file.name}`}
-                title="Remove"
-                className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-slate-600/90 text-white shadow transition-colors hover:bg-red-500 disabled:opacity-50"
-              >
-                <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                Images and documents, up to 20 MB each.
+              </span>
             </div>
-          );
-        })}
-      </div>
-      {!embedded && (
+          </div>
+          {pending.length > 0 && (
+            <div className="mt-3 flex flex-wrap items-start gap-2.5">{pendingTiles}</div>
+          )}
+        </>
+      ) : (
+        <div className={`flex flex-wrap items-start gap-2.5 ${embedded ? "pt-3" : "mt-3"}`}>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={busy}
+            title="Attach files"
+            aria-label="Attach files (optional)"
+            className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border text-slate-400 transition-colors hover:border-[var(--sys-primary)] hover:text-[var(--sys-primary-text)] ${
+              embedded
+                ? "border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                : "border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+            } disabled:cursor-not-allowed disabled:opacity-50`}
+          >
+            <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={1.8}
+                d="M12 8v8m-4-4h8M7 3h10a4 4 0 014 4v10a4 4 0 01-4 4H7a4 4 0 01-4-4V7a4 4 0 014-4z"
+              />
+            </svg>
+          </button>
+          {pendingTiles}
+        </div>
+      )}
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        accept={WEEKLY_PLAN_ACCEPT}
+        disabled={busy}
+        onChange={(e) => {
+          handleFiles(e.target.files);
+          e.target.value = "";
+        }}
+        className="hidden"
+      />
+      {!embedded && layout !== "dropzone" && (
         <p className="text-[11px] font-medium text-slate-400 mt-2.5">
           {pending.length > 0 && (
             <span className="font-bold text-slate-500 dark:text-slate-300">
@@ -222,10 +254,10 @@ export default function FeedbackFilePicker({
         </p>
       )}
       {viewer && (
-        <AvatarViewer
-          src={viewer.src}
-          name={viewer.name}
-          eyebrow="Attachment preview"
+        <WeeklyPlanAttachmentViewer
+          files={viewer.files}
+          initialIndex={viewer.initialIndex}
+          eyebrow="Feedback attachment"
           onClose={() => setViewer(null)}
         />
       )}

@@ -3,11 +3,11 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
-import AvatarViewer from "@/components/users/AvatarViewer";
-import { isImageWeeklyPlanFile, weeklyPlanFileName } from "@/lib/weeklyPlans";
+import { isImageWeeklyPlanFile, weeklyPlanFileExtension, weeklyPlanFileName } from "@/lib/weeklyPlans";
 import { taskFeedbackSignedUrl } from "@/lib/taskFeedback";
 import type { WeeklyPlanPerson } from "@/types/weeklyPlan";
 import type { TaskFeedback } from "@/types/taskFeedback";
+import WeeklyPlanAttachmentViewer, { type WeeklyPlanPreviewFile } from "./WeeklyPlanAttachmentViewer";
 
 interface TaskFeedbackListProps {
   taskId: number;
@@ -43,7 +43,10 @@ export default function TaskFeedbackList({
   const [rows, setRows] = useState<TaskFeedback[]>([]);
   const [loading, setLoading] = useState(true);
   const [urls, setUrls] = useState<Record<string, string>>({});
-  const [viewer, setViewer] = useState<{ src: string; name: string } | null>(null);
+  const [viewer, setViewer] = useState<{
+    files: WeeklyPlanPreviewFile[];
+    initialIndex: number;
+  } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -157,10 +160,20 @@ export default function TaskFeedbackList({
                             disabled={!url}
                             onClick={() => {
                               if (!url) return;
-                              if (image) setViewer({ src: url, name });
-                              else window.open(url, "_blank", "noopener");
+                              const files = paths.flatMap((attachmentPath) => {
+                                const src = urls[attachmentPath];
+                                return src
+                                  ? [{
+                                    src,
+                                    name: attachmentPath.split("/").pop() ?? weeklyPlanFileName(attachmentPath),
+                                    extension: weeklyPlanFileExtension(attachmentPath),
+                                  }]
+                                  : [];
+                              });
+                              const initialIndex = files.findIndex((file) => file.src === url);
+                              if (initialIndex >= 0) setViewer({ files, initialIndex });
                             }}
-                            title={image ? `View ${name}` : `Open ${name}`}
+                            title={`View ${name}`}
                             className={
                               image
                                 ? "block h-16 w-16 overflow-hidden rounded-xl border border-gray-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 transition-shadow hover:ring-2 hover:ring-[var(--sys-primary)]/50 focus:outline-none focus:ring-2 focus:ring-[var(--sys-primary)]/50 disabled:cursor-default"
@@ -222,10 +235,10 @@ export default function TaskFeedbackList({
       )}
       {action && rows.length > 0 && <div className="mt-3">{action}</div>}
       {viewer && (
-        <AvatarViewer
-          src={viewer.src}
-          name={viewer.name}
-          eyebrow="Attachment preview"
+        <WeeklyPlanAttachmentViewer
+          files={viewer.files}
+          initialIndex={viewer.initialIndex}
+          eyebrow="Task feedback attachment"
           onClose={() => setViewer(null)}
         />
       )}
