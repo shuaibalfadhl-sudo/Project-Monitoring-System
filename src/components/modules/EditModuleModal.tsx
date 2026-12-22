@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { toast } from 'sonner'
 import { ProjectModule, ModuleStatus } from '@/types/project'
-import { STATUS_GROUPS, statusesIn, statusLabel, statusBadgeClass } from '@/lib/moduleStatuses'
+import { STATUS_GROUPS, statusesIn } from '@/lib/moduleStatuses'
 import { PLATFORM_OPTIONS, WORKSTREAM_OPTIONS } from '@/lib/moduleClassifications'
 import PrototypeSection from '@/components/modules/PrototypeSection'
 
@@ -169,8 +169,6 @@ export default function EditModuleModal({ module, isManager, isQaRevisionMode, i
     }
   }
 
-  const statusLocked = isManager && !isSuperAdmin && !isQaRevisionMode;
-
   return (
     <>
       <button
@@ -310,45 +308,31 @@ export default function EditModuleModal({ module, isManager, isQaRevisionMode, i
 
                     <div>
                       <span className={labelClass}>Status</span>
-                      {statusLocked ? (
-                        <>
-                          <div className="flex w-full cursor-not-allowed items-center justify-between gap-2 rounded-xl border border-gray-200 bg-gray-100 px-4 py-3 dark:border-slate-700 dark:bg-slate-900/60">
-                            <span className={`inline-flex items-center rounded-lg border border-transparent px-2.5 py-0.5 text-xs font-bold ${statusBadgeClass(formData.status)}`}>
-                              {statusLabel(formData.status)}
-                            </span>
-                            <svg className="h-4 w-4 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                            </svg>
-                          </div>
-                          <p className="mt-2 text-xs font-medium text-slate-400">Status is managed through workflow actions, not editing.</p>
-                        </>
-                      ) : (
-                        <select
-                          id="edit-module-status"
-                          className={inputClass}
-                          value={formData.status}
-                          onChange={(e) => setFormData({ ...formData, status: e.target.value as ModuleStatus })}
-                        >
-                          {isQaRevisionMode ? (
-                            <>
-                              {formData.status === "revision" && (
-                                <option value="revision">Revision</option>
-                              )}
-                              {statusesIn(STATUS_GROUPS.editQaRevision).map((s) => (
-                                <option key={s.value} value={s.value}>{s.label}</option>
-                              ))}
-                            </>
-                          ) : (
-                            statusesIn(
-                              (!isManager || isSuperAdmin)
-                                ? [...STATUS_GROUPS.editBase, ...STATUS_GROUPS.editExtra]
-                                : STATUS_GROUPS.editBase,
-                            ).map((s) => (
+                      <select
+                        id="edit-module-status"
+                        className={inputClass}
+                        value={formData.status}
+                        onChange={(e) => setFormData({ ...formData, status: e.target.value as ModuleStatus })}
+                      >
+                        {isQaRevisionMode ? (
+                          <>
+                            {formData.status === "revision" && (
+                              <option value="revision">Revision</option>
+                            )}
+                            {statusesIn(STATUS_GROUPS.editQaRevision).map((s) => (
                               <option key={s.value} value={s.value}>{s.label}</option>
-                            ))
-                          )}
-                        </select>
-                      )}
+                            ))}
+                          </>
+                        ) : (
+                          statusesIn(
+                            (!isManager || isSuperAdmin)
+                              ? [...STATUS_GROUPS.editBase, ...STATUS_GROUPS.editExtra]
+                              : STATUS_GROUPS.editBase,
+                          ).map((s) => (
+                            <option key={s.value} value={s.value}>{s.label}</option>
+                          ))
+                        )}
+                      </select>
                     </div>
                     <div>
                       <label htmlFor="edit-module-deadline" className={labelClass}>Deadline <span className="text-red-500">*</span></label>

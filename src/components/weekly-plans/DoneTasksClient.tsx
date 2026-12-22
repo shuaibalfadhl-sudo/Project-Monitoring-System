@@ -146,10 +146,14 @@ export default function DoneTasksClient({
     }
   };
 
-  const restoreLinkedModuleStatus = async (moduleId: string, fromStatus: string): Promise<boolean> => {
+  const restoreLinkedModuleStatus = async (
+    moduleId: string,
+    fromStatus: string,
+    restoreStatus: string,
+  ): Promise<boolean> => {
     const { data, error } = await supabase
       .from("project_modules")
-      .update({ status: "pm_review" })
+      .update({ status: restoreStatus })
       .eq("id", moduleId)
       .eq("status", fromStatus)
       .select("id")
@@ -175,6 +179,8 @@ export default function DoneTasksClient({
     const uploadedPaths: string[] = [];
     const linkedModuleNextStatus = next === "completed" ? "for_qa" : "revision";
     let linkedModuleUpdated = false;
+    let linkedModuleSkipped = false;
+    let moduleStatusForUpdate: string | null = null;
 
     setStatusSaving(true);
     try {
@@ -189,10 +195,7 @@ export default function DoneTasksClient({
           .eq("id", plan.module)
           .single();
         if (moduleLookupError) throw moduleLookupError;
-        if (linkedModule.status !== "pm_review") {
-          toast.error("The linked module is no longer in PM Review. Refresh and review the task again.");
-          return;
-        }
+        moduleStatusForUpdate = linkedModule.status;
       }
 
       if (next === "revision" && feedback) {
@@ -213,27 +216,35 @@ export default function DoneTasksClient({
           .from("project_modules")
           .update({ status: linkedModuleNextStatus })
           .eq("id", plan.module)
-          .eq("status", "pm_review")
           .select("id")
           .maybeSingle();
         if (error) throw error;
-        if (!data) {
-          throw new Error("The linked module status changed before it could be updated.");
+        if (data) {
+          linkedModuleUpdated = true;
+        } else {
+          linkedModuleSkipped = true;
         }
-        linkedModuleUpdated = true;
       }
 
-      const successMessage = updateLinkedModule
+      const successMessage = linkedModuleUpdated
         ? next === "completed"
           ? "Task completed and linked module moved to For QA."
           : "Task sent for revision and linked module moved to Revision."
-        : next === "completed"
-          ? "Task marked as completed."
-          : "Task sent back for revision.";
+        : linkedModuleSkipped
+          ? next === "completed"
+            ? "Task marked as completed. The linked module was not changed."
+            : "Task sent for revision. The linked module was not changed."
+          : next === "completed"
+            ? "Task marked as completed."
+            : "Task sent back for revision.";
       const ok = await performStatusChange(plan, next, successMessage);
       if (!ok) {
-        if (linkedModuleUpdated && plan.module) {
-          const restored = await restoreLinkedModuleStatus(plan.module, linkedModuleNextStatus);
+        if (linkedModuleUpdated && plan.module && moduleStatusForUpdate) {
+          const restored = await restoreLinkedModuleStatus(
+            plan.module,
+            linkedModuleNextStatus,
+            moduleStatusForUpdate,
+          );
           if (!restored) {
             toast.error("The task review failed and the module status could not be restored.");
           }
@@ -248,8 +259,12 @@ export default function DoneTasksClient({
       setReviewPlanId(null);
     } catch (error) {
       console.error(error);
-      if (linkedModuleUpdated && plan.module) {
-        const restored = await restoreLinkedModuleStatus(plan.module, linkedModuleNextStatus);
+      if (linkedModuleUpdated && plan.module && moduleStatusForUpdate) {
+        const restored = await restoreLinkedModuleStatus(
+          plan.module,
+          linkedModuleNextStatus,
+          moduleStatusForUpdate,
+        );
         if (!restored) {
           toast.error("The task review failed and the module status could not be restored.");
         }

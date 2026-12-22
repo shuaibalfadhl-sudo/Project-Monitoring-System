@@ -33,18 +33,6 @@ interface WeeklyTasksClientProps {
   viewer: { id: string; role: string };
 }
 
-const PM_REVIEW_ELIGIBLE_STATUSES = new Set([
-  "development",
-  "in development",
-  "developing",
-  "revision",
-  "revising",
-]);
-
-function isPmReviewEligibleStatus(status?: string) {
-  return Boolean(status && PM_REVIEW_ELIGIBLE_STATUSES.has(status.trim().toLowerCase()));
-}
-
 function formatTimestamp(value: string | null) {
   if (!value) return "—";
   return new Intl.DateTimeFormat("en-US", {
@@ -98,13 +86,12 @@ export default function WeeklyTasksClient({
   const statusTargetModuleStatus = statusTarget?.plan.module
     ? moduleStatuses[statusTarget.plan.module]
     : undefined;
-  const offersPmReview =
-    statusTarget?.next === "done" && isPmReviewEligibleStatus(statusTargetModuleStatus);
+  const offersPmReview = statusTarget?.next === "done" && Boolean(statusTarget.plan.module);
   const statusTargetModuleStatusLabel = statusTargetModuleStatus
     ? statusTargetModuleStatus.trim().toLowerCase() === "in development"
       ? "In Development"
       : moduleStatusLabel(statusTargetModuleStatus)
-    : null;
+    : "Unavailable";
 
   const supabase = createClient();
   const router = useRouter();
@@ -256,29 +243,6 @@ export default function WeeklyTasksClient({
     const previous = plan.status;
     setPlans((prev) => prev.map((item) => (item.id === plan.id ? { ...item, status: next } : item)));
     try {
-      let moduleStatus: string | null = null;
-      if (submitLinkedModule && moduleId) {
-        const { data, error } = await supabase
-          .from("project_modules")
-          .select("status")
-          .eq("id", moduleId)
-          .single();
-        if (error) throw error;
-        if (!isPmReviewEligibleStatus(data.status)) {
-          toast.error("The linked module's status changed. The task was not marked done.");
-          setPlans((prev) =>
-            prev.map((item) => (item.id === plan.id ? { ...item, status: previous } : item)),
-          );
-          if (insertedId !== null) {
-            const { error: deleteError } = await supabase.from("task_feedback").delete().eq("id", insertedId);
-            if (deleteError) console.error(deleteError);
-          }
-          await removeTaskFeedbackFiles(supabase, uploadedPaths);
-          return;
-        }
-        moduleStatus = data.status;
-      }
-
       const fields = canEdit(plan)
         ? { status: next, updated_by: viewer.id, updated_at: new Date().toISOString() }
         : { status: next };
@@ -286,7 +250,7 @@ export default function WeeklyTasksClient({
       if (error) throw error;
       taskUpdated = true;
 
-      if (submitLinkedModule && moduleId && moduleStatus) {
+      if (submitLinkedModule && moduleId) {
         await submitModuleStatusWithFeedback(supabase, {
           moduleId,
           draft:
@@ -304,13 +268,12 @@ export default function WeeklyTasksClient({
               .from("project_modules")
               .update(moduleUpdates)
               .eq("id", moduleId)
-              .eq("status", moduleStatus)
               .select("id")
               .maybeSingle();
             return {
               error:
                 moduleError ??
-                (data ? null : new Error("The linked module status changed before PM Review submission.")),
+                (data ? null : new Error("The linked module could not be found for PM Review submission.")),
             };
           },
         });
@@ -693,9 +656,7 @@ export default function WeeklyTasksClient({
           onMarkDoneForPmReviewWithFeedback={
             viewPlan.assigned_personnel === viewer.id &&
             viewPlan.status === "in progress" &&
-            isPmReviewEligibleStatus(
-              viewPlan.module ? moduleStatuses[viewPlan.module] : undefined,
-            )
+            Boolean(viewPlan.module)
               ? (message, files) =>
                   requestStatusChange(viewPlan, "done", { message, files }, true, "details")
               : undefined

@@ -16,6 +16,7 @@ import {
   type WeeklyPlan,
   type WeeklyPlanPerson,
 } from "@/types/weeklyPlan";
+import { statusLabel as moduleStatusLabel } from "@/lib/moduleStatuses";
 import TaskFeedbackList from "./TaskFeedbackList";
 import TaskFeedbackHistoryModal from "./TaskFeedbackHistoryModal";
 import FeedbackFilePicker from "./FeedbackFilePicker";
@@ -104,7 +105,10 @@ export default function TaskReviewModal({
     : "the assignee";
   const linkedModule = weeklyPlanModuleLabel(plan.module, moduleNames);
   const linkedModuleProject = plan.module ? moduleProjects[plan.module] ?? "" : "";
-  const hasPmReviewModule = linkedModuleStatus?.trim().toLowerCase() === "pm_review";
+  const hasLinkedModule = Boolean(plan.module);
+  const linkedModuleStatusText = linkedModuleStatus
+    ? moduleStatusLabel(linkedModuleStatus)
+    : "Unavailable";
   const linkedModuleNextStatus = choice === "completed" ? "For QA" : "Revision";
 
   useEffect(() => {
@@ -130,7 +134,7 @@ export default function TaskReviewModal({
 
   const handleConfirm = () => {
     if (!choice || busy) return;
-    if (hasPmReviewModule && updateLinkedModule === null) return;
+    if (hasLinkedModule && updateLinkedModule === null) return;
     if (choice === "revision") {
       const message = feedbackMessage.trim();
       if (!message) {
@@ -384,10 +388,14 @@ export default function TaskReviewModal({
                 })}
               </div>
 
-              {choice && hasPmReviewModule && (
+              {choice && hasLinkedModule && (
                 <div className="mt-4 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4 dark:border-indigo-400/25 dark:bg-indigo-500/5">
                   <p className="text-sm font-bold text-slate-800 dark:text-white">
-                    The linked module is currently in PM Review. Also update it to{" "}
+                    The linked module{" "}
+                    <span className="text-indigo-700 dark:text-indigo-300">
+                      {linkedModule ?? "module"}
+                    </span>{" "}
+                    is currently {linkedModuleStatusText}. Also update it to{" "}
                     <span className="text-indigo-700 dark:text-indigo-300">{linkedModuleNextStatus}</span>?
                   </p>
                   <div
@@ -421,7 +429,7 @@ export default function TaskReviewModal({
                           : "border-slate-200 bg-white text-slate-600 hover:border-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
                       }`}
                     >
-                      No, leave it in PM Review
+                      No, leave it unchanged
                     </button>
                   </div>
                 </div>
@@ -476,7 +484,7 @@ export default function TaskReviewModal({
             <button
               type="button"
               onClick={handleConfirm}
-              disabled={!choice || busy || (hasPmReviewModule && updateLinkedModule === null)}
+              disabled={!choice || busy || (hasLinkedModule && updateLinkedModule === null)}
               className="px-5 py-2.5 rounded-xl text-white text-sm font-bold bg-[var(--sys-primary)] hover:opacity-90 transition-opacity shadow-lg disabled:opacity-50 flex items-center gap-2"
             >
               {busy && <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />}

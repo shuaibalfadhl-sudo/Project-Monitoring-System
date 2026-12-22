@@ -16,6 +16,7 @@ interface ConfirmStatusDialogProps {
   onCancel: () => void;
   onConfirm: () => void;
   confirmText?: string;
+  confirmDisabled?: boolean;
   secondaryAction?: ConfirmStatusDialogAction;
   children?: React.ReactNode;
   maxWidthClass?: string;
@@ -29,6 +30,7 @@ export default function ConfirmStatusDialog({
   onCancel,
   onConfirm,
   confirmText,
+  confirmDisabled = false,
   secondaryAction,
   children,
   maxWidthClass = "max-w-md",
@@ -89,7 +91,7 @@ export default function ConfirmStatusDialog({
           <button
             type="button"
             onClick={onConfirm}
-            disabled={busy}
+            disabled={busy || confirmDisabled}
             className="px-5 py-2.5 rounded-xl text-white text-sm font-bold hover:opacity-90 transition-opacity shadow-lg disabled:opacity-50"
             style={{ backgroundColor: meta.dot }}
           >
