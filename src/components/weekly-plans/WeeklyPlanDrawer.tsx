@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import {
   WEEKLY_PLAN_ACCEPT,
   isImageWeeklyPlanFile,
+  weeklyPlanFileExtension,
   weeklyPlanFileError,
   weeklyPlanFileName,
   weeklyPlanModuleLabel,
@@ -29,6 +30,7 @@ import DateRangeField from "./DateRangeField";
 import TaskFeedbackList from "./TaskFeedbackList";
 import TaskFeedbackHistoryModal from "./TaskFeedbackHistoryModal";
 import FeedbackFilePicker from "./FeedbackFilePicker";
+import WeeklyPlanAttachmentViewer, { type WeeklyPlanPreviewFile } from "./WeeklyPlanAttachmentViewer";
 
 export type DrawerMode = "create" | "view" | "edit";
 
@@ -100,6 +102,7 @@ export default function WeeklyPlanDrawer({
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
   const [historyPlanId, setHistoryPlanId] = useState<number | null>(null);
+  const [attachmentViewerPath, setAttachmentViewerPath] = useState<string | null>(null);
   const [doneMessage, setDoneMessage] = useState("");
   const [doneFiles, setDoneFiles] = useState<File[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -226,6 +229,20 @@ export default function WeeklyPlanDrawer({
   const linkedModule = plan ? weeklyPlanModuleLabel(plan.module, moduleNames) : null;
   const linkedModuleStatus = plan?.module ? moduleStatuses[plan.module] : undefined;
   const linkedModuleProject = plan?.module ? moduleProjects[plan.module] ?? "" : "";
+  const attachmentViewerFiles = attachments.flatMap((path) => {
+    const src = signedUrls[path];
+    return src
+      ? [{
+        path,
+        src,
+        name: path.split("/").pop() ?? weeklyPlanFileName(path),
+        extension: weeklyPlanFileExtension(path),
+      }]
+      : [];
+  });
+  const attachmentViewerIndex = attachmentViewerFiles.findIndex(
+    (file) => file.path === attachmentViewerPath,
+  );
 
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
@@ -521,12 +538,20 @@ export default function WeeklyPlanDrawer({
                           >
                             <span className="flex items-center gap-2 min-w-0">
                               {isImageWeeklyPlanFile(path) && url ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                  src={url}
-                                  alt={weeklyPlanFileName(path)}
-                                  className="h-9 w-9 rounded-lg object-cover shrink-0"
-                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setAttachmentViewerPath(path)}
+                                  aria-label={`Preview ${weeklyPlanFileName(path)}`}
+                                  title={`Preview ${weeklyPlanFileName(path)}`}
+                                  className="shrink-0 rounded-lg transition-shadow hover:ring-2 hover:ring-[var(--sys-primary)]/50 focus:outline-none focus:ring-2 focus:ring-[var(--sys-primary)]/50"
+                                >
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={url}
+                                    alt=""
+                                    className="h-9 w-9 rounded-lg object-cover"
+                                  />
+                                </button>
                               ) : (
                                 <span className="h-9 w-9 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0">
                                   <svg className="h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -545,14 +570,13 @@ export default function WeeklyPlanDrawer({
                             </span>
                             {url ? (
                               <span className="flex items-center gap-3 shrink-0 text-[11px] font-bold">
-                                <a
-                                  href={url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="text-[var(--sys-primary-text)] hover:underline"
-                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => setAttachmentViewerPath(path)}
+                                    className="text-[var(--sys-primary-text)] hover:underline"
+                                  >
                                   Preview
-                                </a>
+                                  </button>
                                 <a href={url} download className="text-slate-500 dark:text-slate-400 hover:underline">
                                   Download
                                 </a>
@@ -614,7 +638,12 @@ export default function WeeklyPlanDrawer({
                       placeholder="e.g. Checkout API finished and tested — screenshots attached."
                       className="mt-2 w-full rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm font-medium text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:border-[var(--sys-primary)] focus:ring-[var(--sys-primary)]/30 transition-colors resize-none"
                     />
-                    <FeedbackFilePicker onChange={setDoneFiles} />
+                    <div className="mt-3">
+                      <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        Attachments (optional)
+                      </p>
+                      <FeedbackFilePicker layout="dropzone" onChange={setDoneFiles} />
+                    </div>
                   </div>
                 )}
               </>
@@ -695,6 +724,16 @@ export default function WeeklyPlanDrawer({
           plan={plan}
           people={people}
           onClose={() => setHistoryPlanId(null)}
+        />
+      )}
+      {attachmentViewerIndex >= 0 && (
+        <WeeklyPlanAttachmentViewer
+          files={attachmentViewerFiles.map(
+            ({ src, name, extension }): WeeklyPlanPreviewFile => ({ src, name, extension }),
+          )}
+          initialIndex={attachmentViewerIndex}
+          eyebrow="Weekly task attachment"
+          onClose={() => setAttachmentViewerPath(null)}
         />
       )}
     </div>,
