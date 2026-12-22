@@ -31,6 +31,7 @@ interface WeeklyPlansClientProps {
   people: WeeklyPlanPerson[];
   modules: WeeklyPlanModule[];
   moduleNames: Record<string, string>;
+  moduleStatuses: Record<string, string>;
   moduleProjects: Record<string, string>;
   viewer: { id: string; role: string };
 }
@@ -109,6 +110,7 @@ export default function WeeklyPlansClient({
   people,
   modules,
   moduleNames,
+  moduleStatuses,
   moduleProjects,
   viewer,
 }: WeeklyPlansClientProps) {
@@ -814,6 +816,7 @@ export default function WeeklyPlansClient({
           people={people}
           modules={modules}
           moduleNames={moduleNames}
+          moduleStatuses={moduleStatuses}
           moduleProjects={moduleProjects}
           viewerId={viewer.id}
           onClose={() => setDrawer(null)}

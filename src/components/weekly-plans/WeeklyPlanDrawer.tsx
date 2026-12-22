@@ -23,6 +23,7 @@ import {
   type WeeklyPlanPerson,
   type WeeklyPlanStatus,
 } from "@/types/weeklyPlan";
+import { statusBadgeClass, statusLabel } from "@/lib/moduleStatuses";
 import SearchableSelectField from "./SearchableSelectField";
 import DateRangeField from "./DateRangeField";
 import TaskFeedbackList from "./TaskFeedbackList";
@@ -37,6 +38,7 @@ interface WeeklyPlanDrawerProps {
   people: WeeklyPlanPerson[];
   modules: WeeklyPlanModule[];
   moduleNames: Record<string, string>;
+  moduleStatuses: Record<string, string>;
   moduleProjects: Record<string, string>;
   viewerId: string;
   onClose: () => void;
@@ -45,6 +47,7 @@ interface WeeklyPlanDrawerProps {
   onDelete?: () => void;
   onMarkDone?: () => void;
   onMarkDoneWithFeedback?: (message: string, files: File[]) => void;
+  onMarkDoneForPmReviewWithFeedback?: (message: string, files: File[]) => void;
   statusOptions?: WeeklyPlanStatus[];
   onStatusChange?: (next: WeeklyPlanStatus) => void;
   initialRange?: { start: string; end: string };
@@ -69,6 +72,7 @@ export default function WeeklyPlanDrawer({
   people,
   modules,
   moduleNames,
+  moduleStatuses,
   moduleProjects,
   viewerId,
   onClose,
@@ -77,6 +81,7 @@ export default function WeeklyPlanDrawer({
   onDelete,
   onMarkDone,
   onMarkDoneWithFeedback,
+  onMarkDoneForPmReviewWithFeedback,
   statusOptions,
   onStatusChange,
   initialRange,
@@ -219,6 +224,7 @@ export default function WeeklyPlanDrawer({
   const titleInvalid = submitAttempted && !title.trim();
   const startInvalid = submitAttempted && !startDate;
   const linkedModule = plan ? weeklyPlanModuleLabel(plan.module, moduleNames) : null;
+  const linkedModuleStatus = plan?.module ? moduleStatuses[plan.module] : undefined;
   const linkedModuleProject = plan?.module ? moduleProjects[plan.module] ?? "" : "";
 
   return createPortal(
@@ -430,20 +436,51 @@ export default function WeeklyPlanDrawer({
                 <div>
                   <h3 className="text-xl font-extrabold text-slate-900 dark:text-white">{plan.title}</h3>
                   {linkedModule && (
-                    <span className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--sys-primary)]/25 bg-[var(--sys-primary)]/10 text-[11px] font-bold text-[var(--sys-primary-text)]">
-                      <svg className="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
-                        />
-                      </svg>
-                      <span>{linkedModule}</span>
-                      {linkedModuleProject && (
-                        <span className="font-semibold opacity-70">· {linkedModuleProject}</span>
-                      )}
-                    </span>
+                    <div className="mt-3 rounded-2xl border-2 border-indigo-200 bg-indigo-50/80 p-4 shadow-sm dark:border-indigo-400/30 dark:bg-indigo-500/10">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700 dark:bg-indigo-400/20 dark:text-indigo-300">
+                            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={2}
+                                d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
+                              />
+                            </svg>
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                              Linked module
+                            </p>
+                            <p className="truncate text-base font-extrabold text-slate-900 dark:text-white">
+                              {linkedModule}
+                            </p>
+                            {linkedModuleProject && (
+                              <p className="truncate text-xs font-semibold text-slate-600 dark:text-slate-300">
+                                {linkedModuleProject}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 flex-col items-start gap-1 sm:items-end">
+                          <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            Current status
+                          </span>
+                          {linkedModuleStatus ? (
+                            <span
+                              className={`inline-flex items-center rounded-full border border-transparent px-3 py-1 text-xs font-extrabold ${statusBadgeClass(linkedModuleStatus)}`}
+                            >
+                              {statusLabel(linkedModuleStatus)}
+                            </span>
+                          ) : (
+                            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                              Unavailable
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
                   )}
                   <p className="mt-2 text-sm font-medium text-slate-600 dark:text-slate-300 whitespace-pre-wrap">
                     {plan.description || "No description."}
@@ -619,7 +656,16 @@ export default function WeeklyPlanDrawer({
                   onClick={() => onMarkDoneWithFeedback(doneMessage.trim(), doneFiles)}
                   className="px-5 py-2.5 rounded-xl bg-[var(--sys-primary)] text-white text-sm font-bold shadow-lg hover:opacity-90 transition-opacity"
                 >
-                  Mark as Done
+                  {onMarkDoneForPmReviewWithFeedback ? "Mark Done Only" : "Mark as Done"}
+                </button>
+              )}
+              {onMarkDoneForPmReviewWithFeedback && (
+                <button
+                  type="button"
+                  onClick={() => onMarkDoneForPmReviewWithFeedback(doneMessage.trim(), doneFiles)}
+                  className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold shadow-lg hover:bg-indigo-700 transition-colors"
+                >
+                  Mark Done &amp; Submit for PM Review
                 </button>
               )}
               {onMarkDone && (

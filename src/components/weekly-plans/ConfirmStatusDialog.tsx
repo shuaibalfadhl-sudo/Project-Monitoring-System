@@ -3,6 +3,11 @@
 import { createPortal } from "react-dom";
 import { weeklyPlanStatusMeta, type WeeklyPlanStatus } from "@/types/weeklyPlan";
 
+interface ConfirmStatusDialogAction {
+  label: string;
+  onClick: () => void;
+}
+
 interface ConfirmStatusDialogProps {
   title: string;
   next: WeeklyPlanStatus;
@@ -10,6 +15,10 @@ interface ConfirmStatusDialogProps {
   busy: boolean;
   onCancel: () => void;
   onConfirm: () => void;
+  confirmText?: string;
+  secondaryAction?: ConfirmStatusDialogAction;
+  children?: React.ReactNode;
+  maxWidthClass?: string;
 }
 
 export default function ConfirmStatusDialog({
@@ -19,12 +28,16 @@ export default function ConfirmStatusDialog({
   busy,
   onCancel,
   onConfirm,
+  confirmText,
+  secondaryAction,
+  children,
+  maxWidthClass = "max-w-md",
 }: ConfirmStatusDialogProps) {
   const meta = weeklyPlanStatusMeta(next);
   return createPortal(
     <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onCancel} />
-      <div className="relative w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 p-6 shadow-2xl">
+      <div className={`relative w-full ${maxWidthClass} rounded-3xl bg-white dark:bg-slate-900 p-6 shadow-2xl`}>
         <div
           className="w-14 h-14 rounded-full mx-auto flex items-center justify-center mb-4"
           style={{ backgroundColor: `${meta.dot}1F`, color: meta.dot }}
@@ -53,7 +66,8 @@ export default function ConfirmStatusDialog({
             Once marked done, you can no longer change the status.
           </p>
         )}
-        <div className="flex justify-center gap-3 mt-4">
+        {children}
+        <div className="flex flex-wrap justify-center gap-3 mt-4">
           <button
             type="button"
             onClick={onCancel}
@@ -62,6 +76,16 @@ export default function ConfirmStatusDialog({
           >
             Cancel
           </button>
+          {secondaryAction && (
+            <button
+              type="button"
+              onClick={secondaryAction.onClick}
+              disabled={busy}
+              className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-700 transition-colors disabled:opacity-50"
+            >
+              {busy ? "Updating..." : secondaryAction.label}
+            </button>
+          )}
           <button
             type="button"
             onClick={onConfirm}
@@ -69,7 +93,7 @@ export default function ConfirmStatusDialog({
             className="px-5 py-2.5 rounded-xl text-white text-sm font-bold hover:opacity-90 transition-opacity shadow-lg disabled:opacity-50"
             style={{ backgroundColor: meta.dot }}
           >
-            {busy ? "Updating..." : `Mark as ${meta.label}`}
+            {busy ? "Updating..." : confirmText ?? `Mark as ${meta.label}`}
           </button>
         </div>
       </div>

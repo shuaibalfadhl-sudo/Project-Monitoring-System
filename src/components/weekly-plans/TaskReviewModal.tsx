@@ -32,10 +32,11 @@ interface TaskReviewModalProps {
   people: WeeklyPlanPerson[];
   moduleNames: Record<string, string>;
   moduleProjects: Record<string, string>;
+  linkedModuleStatus?: string;
   canEdit: boolean;
   busy: boolean;
   onClose: () => void;
-  onConfirm: (next: Decision, feedback?: RevisionFeedback) => void;
+  onConfirm: (next: Decision, feedback?: RevisionFeedback, updateLinkedModule?: boolean) => void;
 }
 
 const CHOICES: {
@@ -79,6 +80,7 @@ export default function TaskReviewModal({
   people,
   moduleNames,
   moduleProjects,
+  linkedModuleStatus,
   canEdit,
   busy,
   onClose,
@@ -86,6 +88,7 @@ export default function TaskReviewModal({
 }: TaskReviewModalProps) {
   const supabase = createClient();
   const [choice, setChoice] = useState<Decision | null>(null);
+  const [updateLinkedModule, setUpdateLinkedModule] = useState<boolean | null>(null);
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
   const [feedbackMessage, setFeedbackMessage] = useState("");
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
@@ -101,6 +104,8 @@ export default function TaskReviewModal({
     : "the assignee";
   const linkedModule = weeklyPlanModuleLabel(plan.module, moduleNames);
   const linkedModuleProject = plan.module ? moduleProjects[plan.module] ?? "" : "";
+  const hasPmReviewModule = linkedModuleStatus?.trim().toLowerCase() === "pm_review";
+  const linkedModuleNextStatus = choice === "completed" ? "For QA" : "Revision";
 
   useEffect(() => {
     if (attachments.length === 0) return;
@@ -125,16 +130,17 @@ export default function TaskReviewModal({
 
   const handleConfirm = () => {
     if (!choice || busy) return;
+    if (hasPmReviewModule && updateLinkedModule === null) return;
     if (choice === "revision") {
       const message = feedbackMessage.trim();
       if (!message) {
         setFeedbackTouched(true);
         return;
       }
-      onConfirm(choice, { message, files: pendingFiles });
+      onConfirm(choice, { message, files: pendingFiles }, updateLinkedModule === true);
       return;
     }
-    onConfirm(choice);
+    onConfirm(choice, undefined, updateLinkedModule === true);
   };
 
   useEffect(() => {
@@ -347,7 +353,10 @@ export default function TaskReviewModal({
                       type="button"
                       role="radio"
                       aria-checked={selected}
-                      onClick={() => setChoice(option.value)}
+                      onClick={() => {
+                        setChoice(option.value);
+                        setUpdateLinkedModule(null);
+                      }}
                       className={`text-left rounded-2xl border-2 p-4 transition-all ${
                         selected
                           ? "border-[var(--sys-primary)] ring-2 ring-[var(--sys-primary)]/20 bg-[var(--sys-primary)]/5"
@@ -374,6 +383,49 @@ export default function TaskReviewModal({
                   );
                 })}
               </div>
+
+              {choice && hasPmReviewModule && (
+                <div className="mt-4 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4 dark:border-indigo-400/25 dark:bg-indigo-500/5">
+                  <p className="text-sm font-bold text-slate-800 dark:text-white">
+                    The linked module is currently in PM Review. Also update it to{" "}
+                    <span className="text-indigo-700 dark:text-indigo-300">{linkedModuleNextStatus}</span>?
+                  </p>
+                  <div
+                    className="mt-3 grid gap-2 sm:grid-cols-2"
+                    role="radiogroup"
+                    aria-label="Update linked module status"
+                  >
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={updateLinkedModule === true}
+                      disabled={busy}
+                      onClick={() => setUpdateLinkedModule(true)}
+                      className={`rounded-xl border px-3 py-2.5 text-left text-xs font-bold transition-colors disabled:opacity-50 ${
+                        updateLinkedModule === true
+                          ? "border-indigo-500 bg-white text-indigo-700 dark:bg-slate-900 dark:text-indigo-300"
+                          : "border-slate-200 bg-white text-slate-600 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                      }`}
+                    >
+                      Yes, update to {linkedModuleNextStatus}
+                    </button>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={updateLinkedModule === false}
+                      disabled={busy}
+                      onClick={() => setUpdateLinkedModule(false)}
+                      className={`rounded-xl border px-3 py-2.5 text-left text-xs font-bold transition-colors disabled:opacity-50 ${
+                        updateLinkedModule === false
+                          ? "border-slate-500 bg-white text-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                          : "border-slate-200 bg-white text-slate-600 hover:border-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                      }`}
+                    >
+                      No, leave it in PM Review
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {choice === "revision" && (
                 <div className="mt-4 rounded-2xl border-2 border-rose-200 dark:border-rose-400/25 bg-rose-50/60 dark:bg-rose-500/5 p-4 animate-fade-in">
@@ -424,7 +476,7 @@ export default function TaskReviewModal({
             <button
               type="button"
               onClick={handleConfirm}
-              disabled={!choice || busy}
+              disabled={!choice || busy || (hasPmReviewModule && updateLinkedModule === null)}
               className="px-5 py-2.5 rounded-xl text-white text-sm font-bold bg-[var(--sys-primary)] hover:opacity-90 transition-opacity shadow-lg disabled:opacity-50 flex items-center gap-2"
             >
               {busy && <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />}

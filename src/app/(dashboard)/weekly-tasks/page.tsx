@@ -25,7 +25,7 @@ export default async function WeeklyTasksPage() {
     .order('created_at', { ascending: false })
 
   const plans = (plansData ?? []) as WeeklyPlan[]
-  const { people, moduleNames, moduleProjects } = await fetchWeeklyPlanLookups(
+  const { people, moduleNames, moduleStatuses, moduleWebsiteLinks, moduleProjects } = await fetchWeeklyPlanLookups(
     profile,
     activeCompanyId,
     plans,
@@ -43,6 +43,8 @@ export default async function WeeklyTasksPage() {
         initialPlans={plans}
         people={people}
         moduleNames={moduleNames}
+        moduleStatuses={moduleStatuses}
+        moduleWebsiteLinks={moduleWebsiteLinks}
         moduleProjects={moduleProjects}
         viewer={{ id: profile.id, role: profile.role }}
       />
