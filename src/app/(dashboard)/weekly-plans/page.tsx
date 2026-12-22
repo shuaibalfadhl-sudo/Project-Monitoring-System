@@ -8,6 +8,7 @@ import type { WeeklyPlan, WeeklyPlanModule } from '@/types/weeklyPlan'
 interface ModuleRow {
   id: string
   name: string
+  status: string
   assigned_developer_id: string | null
   assigned_auditor: string | null
   projects: { id: string; name: string; created_by: string; company_id: string } | null
@@ -24,7 +25,7 @@ export default async function WeeklyPlansPage() {
 
   let modulesQuery = supabase
     .from('project_modules')
-    .select('id, name, assigned_developer_id, assigned_auditor, projects!inner(id, name, created_by, company_id)')
+    .select('id, name, status, assigned_developer_id, assigned_auditor, projects!inner(id, name, created_by, company_id)')
   if (activeCompanyId) {
     modulesQuery = modulesQuery.eq('projects.company_id', activeCompanyId)
   }
@@ -74,6 +75,9 @@ export default async function WeeklyPlansPage() {
   const moduleNames: Record<string, string> = Object.fromEntries(
     moduleRows.map((row) => [row.id, row.name]),
   )
+  const moduleStatuses: Record<string, string> = Object.fromEntries(
+    moduleRows.map((row) => [row.id, row.status]),
+  )
   const moduleProjects: Record<string, string> = {}
   for (const row of moduleRows) {
     if (row.projects) moduleProjects[row.id] = row.projects.name
@@ -88,14 +92,16 @@ export default async function WeeklyPlansPage() {
   if (missingModuleIds.length > 0) {
     const { data: extraModules } = await supabase
       .from('project_modules')
-      .select('id, name, projects(name)')
+      .select('id, name, status, projects(name)')
       .in('id', missingModuleIds)
     ;((extraModules ?? []) as unknown as {
       id: string
       name: string
+      status: string
       projects: { name: string } | null
     }[]).forEach((row) => {
       moduleNames[row.id] = row.name
+      moduleStatuses[row.id] = row.status
       if (row.projects) moduleProjects[row.id] = row.projects.name
     })
   }
@@ -148,6 +154,7 @@ export default async function WeeklyPlansPage() {
         people={people ?? []}
         modules={modules}
         moduleNames={moduleNames}
+        moduleStatuses={moduleStatuses}
         moduleProjects={moduleProjects}
         viewer={{ id: profile.id, role: profile.role }}
       />

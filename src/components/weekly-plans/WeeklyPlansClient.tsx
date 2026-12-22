@@ -25,12 +25,14 @@ import {
   type WeeklyPlanPerson,
   type WeeklyPlanStatus,
 } from "@/types/weeklyPlan";
+import { statusLabel as moduleStatusLabel } from "@/lib/moduleStatuses";
 
 interface WeeklyPlansClientProps {
   initialPlans: WeeklyPlan[];
   people: WeeklyPlanPerson[];
   modules: WeeklyPlanModule[];
   moduleNames: Record<string, string>;
+  moduleStatuses: Record<string, string>;
   moduleProjects: Record<string, string>;
   viewer: { id: string; role: string };
 }
@@ -46,6 +48,10 @@ function splitGroupKey(key: string): [string, string] {
 
 function firstWord(name: string) {
   return name.trim().split(/\s+/)[0] || name;
+}
+
+function shouldAskAboutLinkedModule(next: WeeklyPlanStatus) {
+  return next === "done" || next === "completed" || next === "revision";
 }
 
 function ConfirmDeleteDialog({
@@ -109,6 +115,7 @@ export default function WeeklyPlansClient({
   people,
   modules,
   moduleNames,
+  moduleStatuses,
   moduleProjects,
   viewer,
 }: WeeklyPlansClientProps) {
@@ -132,7 +139,11 @@ export default function WeeklyPlansClient({
   } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<WeeklyPlan | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [statusTarget, setStatusTarget] = useState<{ plan: WeeklyPlan; next: WeeklyPlanStatus } | null>(null);
+  const [statusTarget, setStatusTarget] = useState<{
+    plan: WeeklyPlan;
+    next: WeeklyPlanStatus;
+    updateLinkedModule: boolean | null;
+  } | null>(null);
   const [statusSaving, setStatusSaving] = useState(false);
   const [dragging, setDragging] = useState<WeeklyPlan | null>(null);
   const [dragOverWeek, setDragOverWeek] = useState<string | null>(null);
@@ -248,34 +259,116 @@ export default function WeeklyPlansClient({
 
   const requestStatusChange = (plan: WeeklyPlan, next: WeeklyPlanStatus) => {
     if (next === plan.status) return;
-    setStatusTarget({ plan, next });
+    const asksAboutModuleUpdate = Boolean(plan.module) && shouldAskAboutLinkedModule(next);
+    setStatusTarget({ plan, next, updateLinkedModule: asksAboutModuleUpdate ? null : false });
   };
 
   const confirmStatusChange = async () => {
     if (!statusTarget) return;
+    if (statusTarget.updateLinkedModule === null) return;
     setStatusSaving(true);
-    await handleStatusChange(statusTarget.plan, statusTarget.next);
-    setStatusSaving(false);
-    setStatusTarget(null);
+    try {
+      await handleStatusChange(
+        statusTarget.plan,
+        statusTarget.next,
+        statusTarget.updateLinkedModule,
+      );
+    } finally {
+      setStatusSaving(false);
+      setStatusTarget(null);
+    }
   };
 
-  const handleStatusChange = async (plan: WeeklyPlan, next: WeeklyPlanStatus) => {
+  const handleStatusChange = async (
+    plan: WeeklyPlan,
+    next: WeeklyPlanStatus,
+    updateLinkedModule = false,
+  ) => {
     if (next === plan.status) return;
+    if (updateLinkedModule && next !== "done" && next !== "completed" && next !== "revision") {
+      toast.error("The linked module cannot be updated for this status change.");
+      return;
+    }
     const previous = plan.status;
-    setPlans((prev) => prev.map((item) => (item.id === plan.id ? { ...item, status: next } : item)));
+    const moduleId = updateLinkedModule ? plan.module : null;
+    const moduleNextStatus =
+      next === "done" ? "pm_review" : next === "completed" ? "for_qa" : "revision";
+    let linkedModuleUpdated = false;
+    let linkedModuleSkipped = false;
+    let modulePreviousStatus: string | null = null;
     try {
+      if (updateLinkedModule && moduleId) {
+        const { data: linkedModule, error: lookupError } = await supabase
+          .from("project_modules")
+          .select("status")
+          .eq("id", moduleId)
+          .single();
+        if (lookupError) throw lookupError;
+        modulePreviousStatus = linkedModule.status;
+        const { data, error: moduleError } = await supabase
+          .from("project_modules")
+          .update({ status: moduleNextStatus })
+          .eq("id", moduleId)
+          .select("id")
+          .maybeSingle();
+        if (moduleError) throw moduleError;
+        if (data) linkedModuleUpdated = true;
+        else linkedModuleSkipped = true;
+      } else if (updateLinkedModule) {
+        toast.error("This task does not have a linked module to update.");
+        return;
+      }
+
+      setPlans((prev) => prev.map((item) => (item.id === plan.id ? { ...item, status: next } : item)));
       // Assignees may only move pending -> in progress -> done, so audit columns are sent by the creator/admin only.
       const fields = canEdit(plan)
         ? { status: next, updated_by: viewer.id, updated_at: new Date().toISOString() }
         : { status: next };
       const { error } = await supabase.from("weekly_plans").update(fields).eq("id", plan.id);
       if (error) throw error;
-      toast.success("Status updated.");
+      toast.success(
+        linkedModuleUpdated
+          ? `Status updated and linked module moved to ${moduleStatusLabel(moduleNextStatus)}.`
+          : linkedModuleSkipped
+            ? "Task status updated. The linked module was not updated."
+            : "Status updated.",
+      );
       router.refresh();
     } catch (error) {
       console.error(error);
+      let moduleRollbackFailed = false;
+      if (linkedModuleUpdated && moduleId) {
+        try {
+          const { data, error: rollbackError } = await supabase
+            .from("project_modules")
+            .update({ status: modulePreviousStatus })
+            .eq("id", moduleId)
+            .eq("status", moduleNextStatus)
+            .select("id")
+            .maybeSingle();
+          if (rollbackError || !data) {
+            moduleRollbackFailed = true;
+            console.error(
+              "Could not restore linked module status after weekly plan status update failed.",
+              rollbackError ?? new Error("The linked module status changed before rollback."),
+            );
+          }
+        } catch (rollbackError) {
+          moduleRollbackFailed = true;
+          console.error(
+            "Could not restore linked module status after weekly plan status update failed.",
+            rollbackError,
+          );
+        }
+      }
       setPlans((prev) => prev.map((item) => (item.id === plan.id ? { ...item, status: previous } : item)));
-      toast.error("Could not update the status. Please try again.");
+      toast.error(
+        moduleRollbackFailed
+          ? "The task status update failed, and the linked module could not be restored. Refresh and check both records."
+          : linkedModuleUpdated
+        ? `Could not update the task status. The linked module was restored to ${moduleStatusLabel(modulePreviousStatus)}.`
+            : "Could not update the status. Please try again.",
+      );
     }
   };
 
@@ -814,6 +907,7 @@ export default function WeeklyPlansClient({
           people={people}
           modules={modules}
           moduleNames={moduleNames}
+          moduleStatuses={moduleStatuses}
           moduleProjects={moduleProjects}
           viewerId={viewer.id}
           onClose={() => setDrawer(null)}
@@ -854,9 +948,77 @@ export default function WeeklyPlansClient({
           next={statusTarget.next}
           irreversible={!canEdit(statusTarget.plan)}
           busy={statusSaving}
+          confirmDisabled={statusTarget.updateLinkedModule === null}
           onCancel={() => setStatusTarget(null)}
           onConfirm={() => void confirmStatusChange()}
-        />
+        >
+          {statusTarget.plan.module &&
+            shouldAskAboutLinkedModule(statusTarget.next) && (
+              <div className="mb-4 rounded-2xl border border-purple-200 bg-purple-50 p-4 text-left dark:border-purple-400/30 dark:bg-purple-500/10">
+                <p className="text-sm font-bold text-slate-800 dark:text-white">
+                  The linked module{" "}
+                  <span className="text-purple-700 dark:text-purple-300">
+                    {moduleNames[statusTarget.plan.module] ?? "module"}
+                  </span>{" "}
+                  is currently{" "}
+                  {moduleStatuses[statusTarget.plan.module]
+                    ? moduleStatusLabel(moduleStatuses[statusTarget.plan.module])
+                    : "unavailable"}.
+                </p>
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                  Also move it to{" "}
+                  <span className="font-bold">
+                    {statusTarget.next === "done"
+                      ? "PM Review"
+                      : statusTarget.next === "completed"
+                        ? "For QA"
+                        : "Revision"}
+                  </span>
+                  ?
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={statusSaving}
+                    onClick={() =>
+                      setStatusTarget((current) =>
+                        current ? { ...current, updateLinkedModule: true } : current,
+                      )
+                    }
+                    aria-pressed={statusTarget.updateLinkedModule === true}
+                    className={`rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
+                      statusTarget.updateLinkedModule === true
+                        ? "bg-purple-700 text-white dark:bg-purple-500"
+                        : "bg-white text-purple-700 hover:bg-purple-100 dark:bg-slate-900 dark:text-purple-300 dark:hover:bg-purple-500/20"
+                    }`}
+                  >
+                    {statusTarget.next === "done" ? "Yes, submit for PM Review" : "Yes, update module"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={statusSaving}
+                    onClick={() =>
+                      setStatusTarget((current) =>
+                        current ? { ...current, updateLinkedModule: false } : current,
+                      )
+                    }
+                    aria-pressed={statusTarget.updateLinkedModule === false}
+                    className={`rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
+                      statusTarget.updateLinkedModule === false
+                        ? "bg-slate-700 text-white dark:bg-slate-500"
+                        : "bg-white text-slate-700 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                    }`}
+                  >
+                    {statusTarget.next === "done"
+                      ? "No, mark task only"
+                      : `No, keep ${moduleStatuses[statusTarget.plan.module]
+                        ? moduleStatusLabel(moduleStatuses[statusTarget.plan.module])
+                        : "current status"}`}
+                  </button>
+                </div>
+              </div>
+            )}
+        </ConfirmStatusDialog>
       )}
 
       {dragging && dragPos &&

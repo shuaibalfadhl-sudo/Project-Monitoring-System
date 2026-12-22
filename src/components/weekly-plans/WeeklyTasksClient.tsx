@@ -6,7 +6,10 @@ import { createClient } from "@/lib/supabase/client";
 import { requestRefresh } from "@/lib/coalescedRefresh";
 import { toast } from "sonner";
 import { weeklyPlanModuleLabel, weeklyPlanWeekRange } from "@/lib/weeklyPlans";
+import { submitModuleStatusWithFeedback } from "@/lib/moduleFeedback";
 import { removeTaskFeedbackFiles, uploadTaskFeedbackFile } from "@/lib/taskFeedback";
+import { statusLabel as moduleStatusLabel } from "@/lib/moduleStatuses";
+import type { ModuleFeedbackDraft } from "@/types/moduleFeedback";
 import {
   WEEKLY_PLAN_STATUSES,
   weeklyPlanStatusMeta,
@@ -18,11 +21,14 @@ import DateRangeField from "./DateRangeField";
 import ConfirmStatusDialog from "./ConfirmStatusDialog";
 import TablePagination from "./TablePagination";
 import WeeklyPlanDrawer from "./WeeklyPlanDrawer";
+import WeeklyTaskTableDoneModal from "./WeeklyTaskTableDoneModal";
 
 interface WeeklyTasksClientProps {
   initialPlans: WeeklyPlan[];
   people: WeeklyPlanPerson[];
   moduleNames: Record<string, string>;
+  moduleStatuses: Record<string, string>;
+  moduleWebsiteLinks: Record<string, string | null>;
   moduleProjects: Record<string, string>;
   viewer: { id: string; role: string };
 }
@@ -44,6 +50,8 @@ export default function WeeklyTasksClient({
   initialPlans,
   people,
   moduleNames,
+  moduleStatuses,
+  moduleWebsiteLinks,
   moduleProjects,
   viewer,
 }: WeeklyTasksClientProps) {
@@ -64,10 +72,26 @@ export default function WeeklyTasksClient({
     plan: WeeklyPlan;
     next: WeeklyPlanStatus;
     feedback?: { message: string; files: File[] };
+    submitLinkedModule?: boolean;
+    source: "table" | "details";
   } | null>(null);
   const [statusSaving, setStatusSaving] = useState(false);
+  const [websiteLinkDraft, setWebsiteLinkDraft] = useState("");
+  const [moduleFeedbackDraft, setModuleFeedbackDraft] = useState<ModuleFeedbackDraft>({
+    text: "",
+    files: [],
+  });
   const [viewPlanId, setViewPlanId] = useState<number | null>(null);
   const viewPlan = plans.find((plan) => plan.id === viewPlanId) ?? null;
+  const statusTargetModuleStatus = statusTarget?.plan.module
+    ? moduleStatuses[statusTarget.plan.module]
+    : undefined;
+  const offersPmReview = statusTarget?.next === "done" && Boolean(statusTarget.plan.module);
+  const statusTargetModuleStatusLabel = statusTargetModuleStatus
+    ? statusTargetModuleStatus.trim().toLowerCase() === "in development"
+      ? "In Development"
+      : moduleStatusLabel(statusTargetModuleStatus)
+    : "Unavailable";
 
   const supabase = createClient();
   const router = useRouter();
@@ -77,6 +101,9 @@ export default function WeeklyTasksClient({
     const channel = supabase
       .channel("weekly-tasks-realtime")
       .on("postgres_changes", { event: "*", schema: "public", table: "weekly_plans" }, () => {
+        requestRefresh(router.refresh);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "project_modules" }, () => {
         requestRefresh(router.refresh);
       })
       .subscribe();
@@ -150,18 +177,48 @@ export default function WeeklyTasksClient({
     return [];
   };
 
-  const requestStatusChange = (plan: WeeklyPlan, next: WeeklyPlanStatus) => {
+  const requestStatusChange = (
+    plan: WeeklyPlan,
+    next: WeeklyPlanStatus,
+    feedback?: { message: string; files: File[] },
+    submitLinkedModule?: boolean,
+    source: "table" | "details" = "table",
+  ) => {
     if (next === plan.status) return;
-    setStatusTarget({ plan, next });
+    setStatusTarget({ plan, next, feedback, submitLinkedModule, source });
+    setWebsiteLinkDraft(plan.module ? moduleWebsiteLinks[plan.module] ?? "" : "");
+    setModuleFeedbackDraft({ text: "", files: [] });
   };
 
-  const confirmStatusChange = async () => {
+  const confirmStatusChange = async (submitLinkedModule: boolean) => {
     if (!statusTarget) return;
     const { plan, next, feedback } = statusTarget;
     const hasFeedback = Boolean(feedback && (feedback.message || feedback.files.length > 0));
+    const moduleId = submitLinkedModule ? plan.module : null;
+    const websiteLink = websiteLinkDraft.trim();
+
+    if (submitLinkedModule && !moduleId) {
+      toast.error("The task does not have a linked module to submit for PM Review.");
+      return;
+    }
+
+    if (submitLinkedModule && statusTarget.source === "table" && websiteLink) {
+      try {
+        const url = new URL(websiteLink);
+        if (url.protocol !== "http:" && url.protocol !== "https:") {
+          throw new Error("Invalid protocol");
+        }
+      } catch {
+        toast.error("Enter a valid website URL starting with http:// or https://.");
+        return;
+      }
+    }
+
     setStatusSaving(true);
     let insertedId: number | null = null;
     const uploadedPaths: string[] = [];
+    let taskUpdated = false;
+    let taskRollbackFailed = false;
     if (feedback && hasFeedback) {
       try {
         for (const file of feedback.files) {
@@ -191,18 +248,74 @@ export default function WeeklyTasksClient({
         : { status: next };
       const { error } = await supabase.from("weekly_plans").update(fields).eq("id", plan.id);
       if (error) throw error;
-      toast.success(hasFeedback ? "Task marked as done with your feedback." : "Status updated.");
+      taskUpdated = true;
+
+      if (submitLinkedModule && moduleId) {
+        await submitModuleStatusWithFeedback(supabase, {
+          moduleId,
+          draft:
+            statusTarget.source === "table"
+              ? moduleFeedbackDraft
+              : { text: "", files: [] },
+          updateStatus: async () => {
+            const moduleUpdates: { status: string; website_link?: string } = {
+              status: "pm_review",
+            };
+            if (statusTarget.source === "table" && websiteLink) {
+              moduleUpdates.website_link = websiteLink;
+            }
+            const { data, error: moduleError } = await supabase
+              .from("project_modules")
+              .update(moduleUpdates)
+              .eq("id", moduleId)
+              .select("id")
+              .maybeSingle();
+            return {
+              error:
+                moduleError ??
+                (data ? null : new Error("The linked module could not be found for PM Review submission.")),
+            };
+          },
+        });
+      }
+
+      toast.success(
+        submitLinkedModule
+          ? "Task marked done and linked module submitted for PM Review."
+          : hasFeedback
+            ? "Task marked as done with your feedback."
+            : "Status updated.",
+      );
       router.refresh();
-      if (hasFeedback) setViewPlanId(null);
+      if (next === "done") setViewPlanId(null);
     } catch (error) {
       console.error(error);
+      if (taskUpdated) {
+        const rollbackFields = canEdit(plan)
+          ? { status: previous, updated_by: plan.updated_by, updated_at: plan.updated_at }
+          : { status: previous };
+        const { error: rollbackError } = await supabase
+          .from("weekly_plans")
+          .update(rollbackFields)
+          .eq("id", plan.id);
+        if (rollbackError) {
+          taskRollbackFailed = true;
+          console.error("Could not roll back weekly task status after PM Review submission failed.", rollbackError);
+        }
+      }
       setPlans((prev) => prev.map((item) => (item.id === plan.id ? { ...item, status: previous } : item)));
       if (insertedId !== null) {
         const { error: deleteError } = await supabase.from("task_feedback").delete().eq("id", insertedId);
         if (deleteError) console.error(deleteError);
       }
       await removeTaskFeedbackFiles(supabase, uploadedPaths);
-      toast.error("Could not update the status. Please try again.");
+      toast.error(
+        taskRollbackFailed
+          ? "PM Review submission failed, and the task status could not be restored. Refresh the page and check both records."
+          : submitLinkedModule
+            ? "Could not submit the linked module for PM Review. The task status was restored."
+            : "Could not update the status. Please try again.",
+      );
     } finally {
       setStatusSaving(false);
       setStatusTarget(null);
@@ -433,33 +546,119 @@ export default function WeeklyTasksClient({
         )}
       </div>
 
-      {statusTarget && (
+      {statusTarget?.source === "table" &&
+        statusTarget.next === "done" &&
+        offersPmReview &&
+        statusTarget.plan.module &&
+        statusTargetModuleStatusLabel && (
+          <WeeklyTaskTableDoneModal
+            moduleName={moduleNames[statusTarget.plan.module] ?? "linked module"}
+            moduleStatusLabel={statusTargetModuleStatusLabel}
+            websiteLink={websiteLinkDraft}
+            feedback={moduleFeedbackDraft}
+            busy={statusSaving}
+            onWebsiteLinkChange={setWebsiteLinkDraft}
+            onFeedbackChange={setModuleFeedbackDraft}
+            onCancel={() => setStatusTarget(null)}
+            onMarkDoneOnly={() => void confirmStatusChange(false)}
+            onSubmitForPmReview={() => void confirmStatusChange(true)}
+          />
+        )}
+
+      {statusTarget &&
+        !(statusTarget.source === "table" && statusTarget.next === "done" && offersPmReview) && (
         <ConfirmStatusDialog
           title={statusTarget.plan.title}
           next={statusTarget.next}
           irreversible={!canEdit(statusTarget.plan)}
           busy={statusSaving}
+          maxWidthClass={offersPmReview ? "max-w-2xl" : undefined}
           onCancel={() => setStatusTarget(null)}
-          onConfirm={() => void confirmStatusChange()}
-        />
+          confirmText={
+            offersPmReview
+              ? statusTarget.submitLinkedModule === true
+                ? "Confirm PM Review Submission"
+                : statusTarget.submitLinkedModule === false
+                  ? "Confirm Mark Done Only"
+                  : "Mark Done Only"
+              : undefined
+          }
+          onConfirm={() => void confirmStatusChange(statusTarget.submitLinkedModule === true)}
+          secondaryAction={
+            offersPmReview && statusTarget.submitLinkedModule === undefined
+              ? {
+                  label: "Mark Done & Submit for PM Review",
+                  onClick: () => void confirmStatusChange(true),
+                }
+              : undefined
+          }
+        >
+          {offersPmReview && statusTarget.plan.module && statusTargetModuleStatusLabel && (
+            <div className="mb-4 space-y-3 text-left">
+              <p className="text-sm text-center font-bold text-slate-800 dark:text-white">
+                {statusTarget.submitLinkedModule === undefined
+                  ? "Would you like to proceed?"
+                  : "Please confirm your selection."}
+              </p>
+              <div
+                className={`grid gap-3 ${statusTarget.submitLinkedModule === undefined ? "sm:grid-cols-2" : ""}`}
+              >
+                {statusTarget.submitLinkedModule !== true && (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/60">
+                    <p className="text-sm font-extrabold text-slate-800 dark:text-white">Mark Done Only</p>
+                    <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
+                      Task: {weeklyPlanStatusMeta(statusTarget.plan.status).label} → Done
+                    </p>
+                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                      Module: remains {statusTargetModuleStatusLabel}
+                    </p>
+                  </div>
+                )}
+                {statusTarget.submitLinkedModule !== false && (
+                  <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 dark:border-indigo-400/30 dark:bg-indigo-500/10">
+                    <p className="text-sm font-extrabold text-indigo-700 dark:text-indigo-300">
+                      Mark Done &amp; Submit for PM Review
+                    </p>
+                    <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
+                      Task: {weeklyPlanStatusMeta(statusTarget.plan.status).label} → Done
+                    </p>
+                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                      Module: {statusTargetModuleStatusLabel} → PM Review
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </ConfirmStatusDialog>
       )}
 
-      {viewPlan && (
+      {viewPlan && !statusTarget && (
         <WeeklyPlanDrawer
           mode="view"
           plan={viewPlan}
           people={people}
           modules={[]}
           moduleNames={moduleNames}
+          moduleStatuses={moduleStatuses}
           moduleProjects={moduleProjects}
           viewerId={viewer.id}
           onClose={() => setViewPlanId(null)}
           onSaved={() => router.refresh()}
           statusOptions={statusOptionsFor(viewPlan).map((option) => option.value)}
-          onStatusChange={(next) => requestStatusChange(viewPlan, next)}
+          onStatusChange={(next) => requestStatusChange(viewPlan, next, undefined, undefined, "details")}
           onMarkDoneWithFeedback={
             viewPlan.assigned_personnel === viewer.id && viewPlan.status === "in progress"
-              ? (message, files) => setStatusTarget({ plan: viewPlan, next: "done", feedback: { message, files } })
+              ? (message, files) =>
+                  requestStatusChange(viewPlan, "done", { message, files }, false, "details")
+              : undefined
+          }
+          onMarkDoneForPmReviewWithFeedback={
+            viewPlan.assigned_personnel === viewer.id &&
+            viewPlan.status === "in progress" &&
+            Boolean(viewPlan.module)
+              ? (message, files) =>
+                  requestStatusChange(viewPlan, "done", { message, files }, true, "details")
               : undefined
           }
         />

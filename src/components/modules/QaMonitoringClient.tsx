@@ -20,6 +20,7 @@ import { STATUS_GROUPS, statusBadgeClass, statusLabel, statusesIn } from "@/lib/
 import ModuleSortSelect from "@/components/ui/ModuleSortSelect";
 import SearchableSelect from "@/components/ui/SearchableSelect";
 import { sortModuleList, type ModuleSortOrder } from "@/lib/moduleSorting";
+import QaGuidelinesInfo from "@/components/modules/QaGuidelinesInfo";
 
 interface QaModule {
   id: string;
@@ -462,9 +463,12 @@ export default function QaMonitoringClient({
 
   return (
     <div className="qa-monitoring-panel w-full bg-white dark:bg-slate-900 p-8 sm:p-10 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-colors duration-300">
-      <h1 className="text-3xl font-extrabold text-[var(--sys-primary-text)] mb-6">
-        {pageTitle}
-      </h1>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-3xl font-extrabold text-[var(--sys-primary-text)]">
+          {pageTitle}
+        </h1>
+        <QaGuidelinesInfo />
+      </div>
 
       <div className="mb-8 flex flex-col items-start gap-4">
         <div className="qa-monitoring-stat pms-pipeline-stat pms-pipeline-stat-amber bg-amber-50 dark:bg-amber-900/20 border border-amber-100 dark:border-amber-900/30 p-6 rounded-2xl shadow-sm inline-block min-w-64">

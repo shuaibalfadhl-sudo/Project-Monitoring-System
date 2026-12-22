@@ -13,6 +13,7 @@ import {
   type WeeklyPlanPerson,
   type WeeklyPlanStatus,
 } from "@/types/weeklyPlan";
+import DateRangeField from "./DateRangeField";
 import TaskReviewModal, { type RevisionFeedback } from "./TaskReviewModal";
 import TablePagination from "./TablePagination";
 
@@ -20,6 +21,7 @@ interface DoneTasksClientProps {
   initialPlans: WeeklyPlan[];
   people: WeeklyPlanPerson[];
   moduleNames: Record<string, string>;
+  moduleStatuses: Record<string, string>;
   moduleProjects: Record<string, string>;
   viewer: { id: string; role: string };
 }
@@ -41,6 +43,7 @@ export default function DoneTasksClient({
   initialPlans,
   people,
   moduleNames,
+  moduleStatuses,
   moduleProjects,
   viewer,
 }: DoneTasksClientProps) {
@@ -55,6 +58,9 @@ export default function DoneTasksClient({
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
   const [statusSaving, setStatusSaving] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [weekStart, setWeekStart] = useState("");
+  const [weekEnd, setWeekEnd] = useState("");
   const reviewPlan = plans.find((plan) => plan.id === reviewPlanId) ?? null;
 
   const supabase = createClient();
@@ -66,6 +72,9 @@ export default function DoneTasksClient({
     const channel = supabase
       .channel("done-tasks-realtime")
       .on("postgres_changes", { event: "*", schema: "public", table: "weekly_plans" }, () => {
+        requestRefresh(router.refresh);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "project_modules" }, () => {
         requestRefresh(router.refresh);
       })
       .subscribe();
@@ -81,17 +90,43 @@ export default function DoneTasksClient({
   const nameOf = (id: string | null) => (id ? peopleById.get(id) ?? "Unknown user" : "Unknown user");
 
   const donePlans = useMemo(() => plans.filter((plan) => plan.status === "done"), [plans]);
+  const filteredDonePlans = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    return donePlans.filter((plan) => {
+      if (weekStart) {
+        const selectedEnd = weekEnd || weekStart;
+        if (!(plan.date_weekly <= selectedEnd && (plan.date_weekly_end ?? plan.date_weekly) >= weekStart)) {
+          return false;
+        }
+      }
+      if (!term) return true;
+      const moduleLabel = weeklyPlanModuleLabel(plan.module, moduleNames) ?? "";
+      const moduleProject = plan.module ? moduleProjects[plan.module] ?? "" : "";
+      const assignee = plan.assigned_personnel ? peopleById.get(plan.assigned_personnel) ?? "" : "";
+      const creator = peopleById.get(plan.created_by) ?? "";
+      return `${plan.title} ${plan.description ?? ""} ${moduleLabel} ${moduleProject} ${assignee} ${creator}`
+        .toLowerCase()
+        .includes(term);
+    });
+  }, [
+    donePlans,
+    searchTerm,
+    weekStart,
+    weekEnd,
+    moduleNames,
+    moduleProjects,
+    peopleById,
+  ]);
 
-  const totalPages = Math.max(1, Math.ceil(donePlans.length / itemsPerPage));
+  const totalPages = Math.max(1, Math.ceil(filteredDonePlans.length / itemsPerPage));
   const safePage = Math.min(currentPage, totalPages);
-  const paginatedPlans = donePlans.slice((safePage - 1) * itemsPerPage, safePage * itemsPerPage);
+  const paginatedPlans = filteredDonePlans.slice((safePage - 1) * itemsPerPage, safePage * itemsPerPage);
 
   const performStatusChange = async (
     plan: WeeklyPlan,
     next: WeeklyPlanStatus,
     message = "Status updated.",
   ): Promise<boolean> => {
-    setStatusSaving(true);
     const previous = plan.status;
     setPlans((prev) => prev.map((item) => (item.id === plan.id ? { ...item, status: next } : item)));
     try {
@@ -108,20 +143,62 @@ export default function DoneTasksClient({
       setPlans((prev) => prev.map((item) => (item.id === plan.id ? { ...item, status: previous } : item)));
       toast.error("Could not update the status. Please try again.");
       return false;
-    } finally {
-      setStatusSaving(false);
     }
   };
 
-  const confirmDecision = async (next: "completed" | "revision", feedback?: RevisionFeedback) => {
+  const restoreLinkedModuleStatus = async (
+    moduleId: string,
+    fromStatus: string,
+    restoreStatus: string,
+  ): Promise<boolean> => {
+    const { data, error } = await supabase
+      .from("project_modules")
+      .update({ status: restoreStatus })
+      .eq("id", moduleId)
+      .eq("status", fromStatus)
+      .select("id")
+      .maybeSingle();
+    if (error || !data) {
+      console.error(
+        "Could not restore linked module status after task review failed.",
+        error ?? new Error("The linked module status changed before rollback."),
+      );
+      return false;
+    }
+    return true;
+  };
+
+  const confirmDecision = async (
+    next: "completed" | "revision",
+    feedback?: RevisionFeedback,
+    updateLinkedModule = false,
+  ) => {
     if (!reviewPlan) return;
     const plan = reviewPlan;
     let insertedId: number | null = null;
     const uploadedPaths: string[] = [];
+    const linkedModuleNextStatus = next === "completed" ? "for_qa" : "revision";
+    let linkedModuleUpdated = false;
+    let linkedModuleSkipped = false;
+    let moduleStatusForUpdate: string | null = null;
 
-    if (next === "revision" && feedback) {
-      setStatusSaving(true);
-      try {
+    setStatusSaving(true);
+    try {
+      if (updateLinkedModule) {
+        if (!plan.module) {
+          toast.error("This task does not have a linked module to update.");
+          return;
+        }
+        const { data: linkedModule, error: moduleLookupError } = await supabase
+          .from("project_modules")
+          .select("status")
+          .eq("id", plan.module)
+          .single();
+        if (moduleLookupError) throw moduleLookupError;
+        moduleStatusForUpdate = linkedModule.status;
+      }
+
+      if (next === "revision" && feedback) {
         for (const file of feedback.files) {
           uploadedPaths.push(await uploadTaskFeedbackFile(supabase, viewer.id, file));
         }
@@ -132,43 +209,123 @@ export default function DoneTasksClient({
           .single();
         if (error) throw error;
         insertedId = data.id;
-      } catch (error) {
-        console.error(error);
+      }
+
+      if (updateLinkedModule && plan.module) {
+        const { data, error } = await supabase
+          .from("project_modules")
+          .update({ status: linkedModuleNextStatus })
+          .eq("id", plan.module)
+          .select("id")
+          .maybeSingle();
+        if (error) throw error;
+        if (data) {
+          linkedModuleUpdated = true;
+        } else {
+          linkedModuleSkipped = true;
+        }
+      }
+
+      const successMessage = linkedModuleUpdated
+        ? next === "completed"
+          ? "Task completed and linked module moved to For QA."
+          : "Task sent for revision and linked module moved to Revision."
+        : linkedModuleSkipped
+          ? next === "completed"
+            ? "Task marked as completed. The linked module was not changed."
+            : "Task sent for revision. The linked module was not changed."
+          : next === "completed"
+            ? "Task marked as completed."
+            : "Task sent back for revision.";
+      const ok = await performStatusChange(plan, next, successMessage);
+      if (!ok) {
+        if (linkedModuleUpdated && plan.module && moduleStatusForUpdate) {
+          const restored = await restoreLinkedModuleStatus(
+            plan.module,
+            linkedModuleNextStatus,
+            moduleStatusForUpdate,
+          );
+          if (!restored) {
+            toast.error("The task review failed and the module status could not be restored.");
+          }
+        }
+        if (insertedId !== null) {
+          const { error } = await supabase.from("task_feedback").delete().eq("id", insertedId);
+          if (error) console.error(error);
+        }
         await removeTaskFeedbackFiles(supabase, uploadedPaths);
-        toast.error("Could not save the feedback. Please try again.");
-        setStatusSaving(false);
         return;
       }
-      setStatusSaving(false);
-    }
-
-    const ok = await performStatusChange(
-      plan,
-      next,
-      next === "completed" ? "Task marked as completed." : "Task sent back for revision.",
-    );
-    if (!ok) {
+      setReviewPlanId(null);
+    } catch (error) {
+      console.error(error);
+      if (linkedModuleUpdated && plan.module && moduleStatusForUpdate) {
+        const restored = await restoreLinkedModuleStatus(
+          plan.module,
+          linkedModuleNextStatus,
+          moduleStatusForUpdate,
+        );
+        if (!restored) {
+          toast.error("The task review failed and the module status could not be restored.");
+        }
+      }
       if (insertedId !== null) {
-        const { error } = await supabase.from("task_feedback").delete().eq("id", insertedId);
-        if (error) console.error(error);
+        const { error: deleteError } = await supabase.from("task_feedback").delete().eq("id", insertedId);
+        if (deleteError) console.error(deleteError);
       }
       await removeTaskFeedbackFiles(supabase, uploadedPaths);
-      return;
+      toast.error("Could not save the review decision. Please try again.");
+    } finally {
+      setStatusSaving(false);
     }
-    setReviewPlanId(null);
   };
 
   return (
     <div className="space-y-4">
-      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-        <span className="font-bold">{donePlans.length}</span> {donePlans.length === 1 ? "task" : "tasks"} marked done
-        {isSuperAdmin ? " across all plans" : " you created or were assigned"}
-      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative min-w-56 flex-1">
+          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+            <svg className="h-4 w-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+          </div>
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(event) => {
+              setSearchTerm(event.target.value);
+              setCurrentPage(1);
+            }}
+            placeholder="Search task, module, or person..."
+            aria-label="Search done tasks"
+            className="w-full rounded-xl border border-gray-200 bg-white py-2 pl-10 pr-4 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--sys-primary)]/30 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+          />
+        </div>
+        <div className="w-full shrink-0 sm:w-64">
+          <DateRangeField
+            start={weekStart}
+            end={weekEnd}
+            onChange={(start, end) => {
+              setWeekStart(start);
+              setWeekEnd(end);
+              setCurrentPage(1);
+            }}
+            placeholder="All weeks"
+          />
+        </div>
+        <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+          <span className="font-bold">{filteredDonePlans.length}</span> of {donePlans.length} done{" "}
+          {donePlans.length === 1 ? "task" : "tasks"}
+          {isSuperAdmin ? " across all plans" : " you created or were assigned"}
+        </p>
+      </div>
 
       <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 overflow-hidden">
-        {donePlans.length === 0 ? (
+        {filteredDonePlans.length === 0 ? (
           <p className="p-10 text-center text-sm font-medium text-slate-500 dark:text-slate-400 italic">
-            No done tasks yet. Tasks marked done will appear here.
+            {donePlans.length === 0
+              ? "No done tasks yet. Tasks marked done will appear here."
+              : "No done tasks match your search or date filter."}
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -268,9 +425,9 @@ export default function DoneTasksClient({
             </table>
           </div>
         )}
-        {donePlans.length > 0 && (
+        {filteredDonePlans.length > 0 && (
           <TablePagination
-            totalItems={donePlans.length}
+            totalItems={filteredDonePlans.length}
             currentPage={safePage}
             itemsPerPage={itemsPerPage}
             onPageChange={setCurrentPage}
@@ -284,14 +441,20 @@ export default function DoneTasksClient({
 
       {reviewPlan && (
         <TaskReviewModal
+          key={reviewPlan.id}
           plan={reviewPlan}
           people={people}
           moduleNames={moduleNames}
           moduleProjects={moduleProjects}
+          linkedModuleStatus={
+            reviewPlan.module ? moduleStatuses[reviewPlan.module] : undefined
+          }
           canEdit={canEdit(reviewPlan)}
           busy={statusSaving}
           onClose={() => setReviewPlanId(null)}
-          onConfirm={(next, feedback) => void confirmDecision(next, feedback)}
+          onConfirm={(next, feedback, updateLinkedModule) =>
+            void confirmDecision(next, feedback, updateLinkedModule)
+          }
         />
       )}
     </div>
